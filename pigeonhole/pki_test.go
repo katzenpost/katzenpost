@@ -267,3 +267,21 @@ func TestGetRandomIntermediateReplicasNotReady(t *testing.T) {
 		})
 	}
 }
+
+func TestParseReplicaEnvelopeKeyCache(t *testing.T) {
+	pub, _, err := replicaCommon.NikeScheme.GenerateKeyPair()
+	require.NoError(t, err)
+	raw, err := pub.MarshalBinary()
+	require.NoError(t, err)
+
+	pk1, err := ParseReplicaEnvelopeKey(raw)
+	require.NoError(t, err)
+	require.Equal(t, raw, pk1.Bytes())
+
+	pk2, err := ParseReplicaEnvelopeKey(raw)
+	require.NoError(t, err)
+	require.Same(t, pk1, pk2, "second ParseReplicaEnvelopeKey call should hit the cache")
+
+	_, err = ParseReplicaEnvelopeKey([]byte{1, 2, 3})
+	require.Error(t, err)
+}
