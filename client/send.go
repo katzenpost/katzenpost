@@ -122,7 +122,7 @@ func hopNames(doc *cpki.Document, p []*sphinx.PathHop) ([]string, error) {
 
 // ComposeSphinxPacket is used to compose Sphinx packets.
 func (c *Client) ComposeSphinxPacket(request *Request) (pkt []byte, surbkey []byte, rtt time.Duration, err error) {
-	pkt, surbkey, rtt, _, err = c.ComposeSphinxPacketWithRoute(request)
+	pkt, surbkey, rtt, _, err = c.composeSphinxPacket(request, false)
 	return pkt, surbkey, rtt, err
 }
 
@@ -131,6 +131,10 @@ func (c *Client) ComposeSphinxPacket(request *Request) (pkt []byte, surbkey []by
 // nil when the hops could not be named, which callers must read as unknown
 // rather than as no hops.
 func (c *Client) ComposeSphinxPacketWithRoute(request *Request) (pkt []byte, surbkey []byte, rtt time.Duration, route *Route, err error) {
+	return c.composeSphinxPacket(request, true)
+}
+
+func (c *Client) composeSphinxPacket(request *Request, wantRoute bool) (pkt []byte, surbkey []byte, rtt time.Duration, route *Route, err error) {
 	// Extract fields from the appropriate sub-struct
 	var destinationIdHash *[32]byte
 	var recipientQueueID []byte
@@ -198,7 +202,10 @@ func (c *Client) ComposeSphinxPacketWithRoute(request *Request) (pkt []byte, sur
 		// the PKI publication imposted limitations will be selected.  When
 		// that happens, the path selection must be redone.
 		if then.Sub(now) < epochtime.Period()*2 {
-			rt := c.routeNames(fwdPath, revPath)
+			var rt *Route
+			if wantRoute {
+				rt = c.routeNames(fwdPath, revPath)
+			}
 			if withSURB {
 				payload := make([]byte, 2, 2+c.geo.SURBLength+len(requestPayload))
 				payload[0] = 1 // Packet has a SURB.
@@ -236,7 +243,7 @@ func (c *Client) ComposeSphinxPacketWithRoute(request *Request) (pkt []byte, sur
 // SURB identified by surbID, and returns the SURB decryption key and total
 // round trip delay. Blocks until packet is sent on the wire.
 func (c *Client) SendCiphertext(request *Request) ([]byte, time.Duration, error) {
-	k, rtt, _, err := c.SendCiphertextWithRoute(request)
+	k, rtt, _, err := c.sendCiphertext(request, false)
 	return k, rtt, err
 }
 
@@ -244,12 +251,16 @@ func (c *Client) SendCiphertext(request *Request) ([]byte, time.Duration, error)
 // the packet was routed over so that a caller may attribute a reply that never
 // arrives to the nodes it would have traversed.
 func (c *Client) SendCiphertextWithRoute(request *Request) ([]byte, time.Duration, *Route, error) {
+	return c.sendCiphertext(request, true)
+}
+
+func (c *Client) sendCiphertext(request *Request, wantRoute bool) ([]byte, time.Duration, *Route, error) {
 	// Check that we have a valid send request
 	if request.SendMessage == nil {
 		return nil, 0, nil, errors.New("request must have SendMessage")
 	}
 
-	pkt, k, rtt, route, err := c.ComposeSphinxPacketWithRoute(request)
+	pkt, k, rtt, route, err := c.composeSphinxPacket(request, wantRoute)
 	if err != nil {
 		// Don't panic on shutdown or other errors, return them gracefully
 		return nil, 0, nil, err
@@ -345,7 +356,7 @@ func (c *Client) logPath(doc *cpki.Document, p []*sphinx.PathHop) error {
 
 // ComposeSphinxPacketForQuery is used to compose Sphinx packets for channel queries.
 func (c *Client) ComposeSphinxPacketForQuery(request *thin.SendChannelQuery, surbID *[sConstants.SURBIDLength]byte) (pkt []byte, surbkey []byte, rtt time.Duration, err error) {
-	pkt, surbkey, rtt, _, err = c.ComposeSphinxPacketForQueryWithRoute(request, surbID)
+	pkt, surbkey, rtt, _, err = c.composeSphinxPacketForQuery(request, surbID, false)
 	return pkt, surbkey, rtt, err
 }
 
@@ -353,6 +364,10 @@ func (c *Client) ComposeSphinxPacketForQuery(request *thin.SendChannelQuery, sur
 // additionally reporting the hops the packet was routed over, under the same
 // nil-means-unknown caveat.
 func (c *Client) ComposeSphinxPacketForQueryWithRoute(request *thin.SendChannelQuery, surbID *[sConstants.SURBIDLength]byte) (pkt []byte, surbkey []byte, rtt time.Duration, route *Route, err error) {
+	return c.composeSphinxPacketForQuery(request, surbID, true)
+}
+
+func (c *Client) composeSphinxPacketForQuery(request *thin.SendChannelQuery, surbID *[sConstants.SURBIDLength]byte, wantRoute bool) (pkt []byte, surbkey []byte, rtt time.Duration, route *Route, err error) {
 
 	if len(request.Payload) > c.geo.UserForwardPayloadLength {
 		return nil, nil, 0, nil, fmt.Errorf("ComposeSphinxPacketForQuery Payload field too large: %v > %v", len(request.Payload), c.geo.UserForwardPayloadLength)
@@ -406,7 +421,10 @@ func (c *Client) ComposeSphinxPacketForQueryWithRoute(request *thin.SendChannelQ
 		// the PKI publication imposted limitations will be selected.  When
 		// that happens, the path selection must be redone.
 		if then.Sub(now) < epochtime.Period()*2 {
-			rt := c.routeNames(fwdPath, revPath)
+			var rt *Route
+			if wantRoute {
+				rt = c.routeNames(fwdPath, revPath)
+			}
 			payload := make([]byte, 2, 2+c.geo.SURBLength+len(request.Payload))
 			payload[0] = 1 // Packet has a SURB.
 			surb, k, err := c.sphinx.NewSURB(rand.Reader, revPath)
