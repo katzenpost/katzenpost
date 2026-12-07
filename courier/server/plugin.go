@@ -1358,7 +1358,7 @@ func (e *Courier) readBoxFromShardReplicas(boxID *[bacap.BoxIDSize]byte) (*pigeo
 			lastErr = fmt.Errorf("no envelope key for shard %d at epoch %d", shard.ReplicaID, replicaEpoch)
 			continue
 		}
-		shardPubKey, err := replicaCommon.NikeScheme.UnmarshalBinaryPublicKey(keyBytes)
+		shardPubKey, err := pigeonhole.ParseReplicaEnvelopeKey(keyBytes)
 		if err != nil {
 			lastErr = fmt.Errorf("unmarshal shard %d key: %w", shard.ReplicaID, err)
 			continue
@@ -1565,7 +1565,13 @@ func (e *Courier) writeTombstonesToTempChannel(writeCap *bacap.WriteCap, boxIDs 
 				e.log.Warningf("writeTombstonesToTempChannel: No envelope key for replica %d at epoch %d", shard.ReplicaID, replicaEpoch)
 				continue
 			}
-			pk, err := e.envelopeScheme.UnmarshalBinaryPublicKey(keyBytes)
+			var pk nike.PublicKey
+			var err error
+			if e.envelopeScheme.Name() == replicaCommon.NikeScheme.Name() {
+				pk, err = pigeonhole.ParseReplicaEnvelopeKey(keyBytes)
+			} else {
+				pk, err = e.envelopeScheme.UnmarshalBinaryPublicKey(keyBytes)
+			}
 			if err != nil {
 				e.log.Warningf("writeTombstonesToTempChannel: Failed to unmarshal key for replica %d: %v", shard.ReplicaID, err)
 				continue

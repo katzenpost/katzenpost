@@ -585,7 +585,13 @@ func (c *incomingConn) proxyToShard(targetShard *pki.ReplicaDescriptor, replicaE
 	if !exists {
 		return nil, nil, nil, fmt.Errorf("no envelope key for %s at replica epoch %d", targetShard.Name, replicaEpoch)
 	}
-	targetEnvelopeKey, err := nikeScheme.UnmarshalBinaryPublicKey(targetEnvelopeKeyBytes)
+	var targetEnvelopeKey nike.PublicKey
+	var err error
+	if nikeScheme.Name() == replicaCommon.NikeScheme.Name() {
+		targetEnvelopeKey, err = pigeonhole.ParseReplicaEnvelopeKey(targetEnvelopeKeyBytes)
+	} else {
+		targetEnvelopeKey, err = nikeScheme.UnmarshalBinaryPublicKey(targetEnvelopeKeyBytes)
+	}
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("unmarshal envelope key for %s: %v", targetShard.Name, err)
 	}
