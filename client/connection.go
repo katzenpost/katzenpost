@@ -46,6 +46,11 @@ var (
 
 	connectTimeout = 1 * time.Minute
 
+	// earlyRetryDelay throttles connectWorker when doConnect returns
+	// before dialing (missing PKI document or no dialable gateway
+	// addresses), preventing a tight CPU spin and OnConnFn event flood.
+	earlyRetryDelay = 1 * time.Second
+
 	// readIdleTimeout bounds how long the peer reader will wait between
 	// successive commands from the gateway before declaring the link
 	// dead and tearing it down for reconnect. The post-handshake socket
@@ -294,11 +299,22 @@ func (c *connection) connectWorker() {
 		default:
 		}
 
-		c.doConnect(dialCtx)
+		if c.doConnect(dialCtx) {
+			timer := time.NewTimer(earlyRetryDelay)
+			select {
+			case <-timer.C:
+			case <-c.HaltCh():
+				timer.Stop()
+				return
+			}
+		}
 	}
 }
 
-func (c *connection) doConnect(dialCtx context.Context) {
+// doConnect attempts to connect to a gateway. It returns true when it
+// exits early before dialing (missing descriptor or no dialable
+// addresses), so connectWorker can pace the next attempt.
+func (c *connection) doConnect(dialCtx context.Context) (returnedEarly bool) {
 	const (
 		retryIncrement = 15 * time.Second
 		maxRetryDelay  = 30 * time.Second
@@ -331,7 +347,7 @@ func (c *connection) doConnect(dialCtx context.Context) {
 			if c.descAbsentCount.Add(1) == 1 {
 				c.log.Debugf("Aborting connect loop, descriptor no longer present.")
 			}
-			return
+			return true
 		}
 		c.log.Debug("doConnect, got the gateway descriptor")
 
@@ -351,7 +367,7 @@ func (c *connection) doConnect(dialCtx context.Context) {
 			c.log.Warningf("Aborting connect loop, no suitable addresses found.")
 			c.descriptor = nil // Give up till the next PKI fetch.
 			connErr = newConnectError("no suitable addresses found")
-			return
+			return true
 		}
 
 		for _, addr := range dstAddrs {
