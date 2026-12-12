@@ -87,7 +87,6 @@ import (
 	"github.com/katzenpost/hpqc/rand"
 
 	"github.com/katzenpost/katzenpost/client/common"
-	"github.com/katzenpost/katzenpost/client/config"
 	"github.com/katzenpost/katzenpost/client/thin/transport"
 	"github.com/katzenpost/katzenpost/core/log"
 	cpki "github.com/katzenpost/katzenpost/core/pki"
@@ -277,7 +276,7 @@ type ThinResponse struct {
 // Example:
 //
 //	cfg, _ := thin.LoadFile("config.toml")
-//	logging := &config.Logging{Level: "INFO"}
+//	logging := &log.Config{Level: "INFO"}
 //	client := thin.NewThinClient(cfg, logging)
 //	defer client.Close()
 //
@@ -443,12 +442,12 @@ func validateLoadedConfig(cfg *Config) error {
 // Example:
 //
 //	cfg, _ := thin.LoadFile("config.toml")
-//	logging := &config.Logging{
+//	logging := &log.Config{
 //		Level: "INFO",
 //		File:  "", // stdout
 //	}
 //	client := thin.NewThinClient(cfg, logging)
-func NewThinClient(cfg *Config, logging *config.Logging) *ThinClient {
+func NewThinClient(cfg *Config, logging *log.Config) *ThinClient {
 	logBackend, err := log.New(logging.File, logging.Level, logging.Disable)
 	if err != nil {
 		panic(err)
