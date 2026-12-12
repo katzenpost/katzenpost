@@ -32,6 +32,12 @@ type readRepair struct {
 // readRepairs maps the envelope hashes of recently served reads to the
 // boxes they read, one queued record per hash, oldest first. Its zero
 // value is ready to use.
+//
+// A repair copies the box from the holder that served it, so a box that
+// neither shard holder stores is not healed here, as it was not by the
+// proxied read-repair before it. That case is left to the intermediate
+// replica's replication retry queue (retryTTL) and to Rebalance on a
+// change of the replica set; meanwhile a read answers box-not-found.
 type readRepairs struct {
 	mu    sync.Mutex
 	boxes map[[32]byte]*list.Element

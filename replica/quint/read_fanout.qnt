@@ -8,6 +8,9 @@
 //
 // Not modelled: SURBs, encryption, other error codes, more than one read.
 //
+// Documentation, not enforced: no CI job runs these models. Run them by
+// hand with the commands below.
+//
 //   quint run --main=read_fanout_direct --invariant=noFalseMissingBox replica/quint/read_fanout.qnt  # violated
 //   quint run --main=read_fanout_hold   --invariant=noFalseMissingBox replica/quint/read_fanout.qnt  # holds
 //   quint run --main=read_fanout_hold   --invariant=safe replica/quint/read_fanout.qnt  # violated: tombstone

@@ -6,6 +6,9 @@
 // record even when the hash is already remembered, the bound counts map
 // entries, and take leaves the record queued.
 //
+// Documentation, not enforced: no CI job runs these models. Run them by
+// hand with the commands below.
+//
 //   quint run --main=read_repairs_append --invariant=bounded replica/quint/read_repairs.qnt  # violated
 //   quint run --main=read_repairs_fixed  --invariant=bounded replica/quint/read_repairs.qnt  # holds
 module read_repairs {
