@@ -55,6 +55,13 @@ make -C docker start wait run-ping
 make -C docker stop
 ```
 
+## Release verification
+
+Each release tag's message carries a [git-bolt](https://github.com/servil-software-factory/git-bolt)
+ID, a BLAKE3 commitment over the commit's tree and history that does not depend on SHA-1.
+To check a release, install git-bolt and run `git bolt check vX.Y.Z --expect <id>`.
+Contributors need not install anything; see [RELEASING.md](RELEASING.md).
+
 ## Docs
 
 - [Engineering Katzenpost](docs/ENGINEERING.md): building, testing, CI and releases, with
