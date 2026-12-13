@@ -274,7 +274,7 @@ func (s *Sphinx) unwrapKem(privKey kem.PrivateKey, pkt []byte) ([]byte, []byte, 
 		return nil, nil, nil, fmt.Errorf("KEMSphinx: failed to decrypt KEM: %s", err)
 	}
 
-	replayTag := crypto.Hash(kemCiphertext)
+	replayTag := crypto.Hash(sharedSecret)
 
 	// Derive the various keys required for packet processing.
 	// note we set the second arg (NIKE interface object) to nil
@@ -290,7 +290,7 @@ func (s *Sphinx) unwrapKem(privKey kem.PrivateKey, pkt []byte) ([]byte, []byte, 
 	mac := m.Sum(nil)
 
 	if subtle.ConstantTimeCompare(pkt[macOff:macOff+crypto.MACLength], mac) != 1 {
-		return nil, replayTag[:], nil, errors.New("KEMSphinx: invalid packet, MAC mismatch")
+		return nil, nil, nil, errors.New("KEMSphinx: invalid packet, MAC mismatch")
 	}
 
 	// Append padding to preserve length invariance, decrypt the (padded)
