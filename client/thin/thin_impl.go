@@ -70,9 +70,17 @@
 package thin
 
 import (
-	"github.com/katzenpost/katzenpost/client/config"
 	"github.com/katzenpost/katzenpost/client/thin/transport"
+	ctransport "github.com/katzenpost/katzenpost/client/transport"
 )
+
+// DaemonConfig is what FromConfig needs from a client daemon
+// configuration: its listen transport. client/config's *Config implements
+// it; taking an interface keeps this package from importing client/config,
+// and with it the daemon's dependencies.
+type DaemonConfig interface {
+	ListenConfig() *ctransport.ListenConfig
+}
 
 // FromConfig creates a thin client Config from a client daemon config.Config.
 //
@@ -87,24 +95,25 @@ import (
 //   - *Config: A thin client configuration compatible with the daemon
 //
 // Panics:
-//   - If cfg.Listen is nil
-func FromConfig(cfg *config.Config) *Config {
-	if cfg.Listen == nil {
+//   - If the daemon configuration has no listen transport
+func FromConfig(cfg DaemonConfig) *Config {
+	listen := cfg.ListenConfig()
+	if listen == nil {
 		panic("Listen cannot be nil")
 	}
 
 	dial := &transport.DialConfig{}
 	switch {
-	case cfg.Listen.Unix != nil:
-		dial.Unix = &transport.UnixDialConfig{Address: cfg.Listen.Unix.Address}
-	case cfg.Listen.Tcp != nil:
+	case listen.Unix != nil:
+		dial.Unix = &transport.UnixDialConfig{Address: listen.Unix.Address}
+	case listen.Tcp != nil:
 		dial.Tcp = &transport.TcpDialConfig{
-			Address: cfg.Listen.Tcp.Address,
-			Network: cfg.Listen.Tcp.Network,
+			Address: listen.Tcp.Address,
+			Network: listen.Tcp.Network,
 		}
-	case cfg.Listen.Ws != nil:
+	case listen.Ws != nil:
 		dial.Ws = &transport.WsDialConfig{
-			Address: cfg.Listen.Ws.Address,
+			Address: listen.Ws.Address,
 		}
 	default:
 		panic("Listen has no transport configured")

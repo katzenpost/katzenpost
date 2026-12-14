@@ -14,6 +14,7 @@ import (
 	"github.com/katzenpost/hpqc/sign"
 
 	vServerConfig "github.com/katzenpost/katzenpost/authority/voting/server/config"
+	"github.com/katzenpost/katzenpost/core/log"
 	cpki "github.com/katzenpost/katzenpost/core/pki"
 	"github.com/katzenpost/katzenpost/core/sphinx/constants"
 	"github.com/katzenpost/katzenpost/core/sphinx/geo"
@@ -37,19 +38,11 @@ var defaultLogging = Logging{
 	Level:   defaultLogLevel,
 }
 
-// Logging is the logging configuration.
-type Logging struct {
-	// Disable disables logging entirely.
-	Disable bool
+// Logging is the logging configuration. It is an alias of core/log's
+// Config so that client/thin can take one without importing this package.
+type Logging = log.Config
 
-	// File specifies the log file, if omitted stdout will be used.
-	File string
-
-	// Level specifies the log level.
-	Level string
-}
-
-func (lCfg *Logging) validate() error {
+func validateLogging(lCfg *Logging) error {
 	lvl := strings.ToUpper(lCfg.Level)
 	switch lvl {
 	case "ERROR", "WARNING", "NOTICE", "INFO", "DEBUG":

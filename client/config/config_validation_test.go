@@ -45,21 +45,21 @@ func TestLoggingValidate(t *testing.T) {
 	t.Run("valid levels", func(t *testing.T) {
 		for _, level := range []string{"ERROR", "WARNING", "NOTICE", "INFO", "DEBUG", "error", "warning", "notice", "info", "debug"} {
 			l := &Logging{Level: level}
-			err := l.validate()
+			err := validateLogging(l)
 			require.NoError(t, err, "level %q should be valid", level)
 		}
 	})
 
 	t.Run("empty level defaults to NOTICE", func(t *testing.T) {
 		l := &Logging{Level: ""}
-		err := l.validate()
+		err := validateLogging(l)
 		require.NoError(t, err)
 		require.Equal(t, defaultLogLevel, l.Level)
 	})
 
 	t.Run("invalid level", func(t *testing.T) {
 		l := &Logging{Level: "TRACE"}
-		err := l.validate()
+		err := validateLogging(l)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "invalid")
 	})

@@ -187,6 +187,20 @@ func (b *Backend) newBackend() error {
 	return nil
 }
 
+// Config is a logging configuration: the arguments New takes. It lives
+// here, rather than in a daemon's config package, so that a package can
+// accept one without importing that daemon's whole configuration.
+type Config struct {
+	// Disable disables logging entirely.
+	Disable bool
+
+	// File specifies the log file, if omitted stdout will be used.
+	File string
+
+	// Level specifies the log level.
+	Level string
+}
+
 // New initializes a logging backend.
 func New(f string, level string, disable bool) (*Backend, error) {
 	b := new(Backend)

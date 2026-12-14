@@ -21,6 +21,7 @@ import (
 	signpem "github.com/katzenpost/hpqc/sign/pem"
 	signSchemes "github.com/katzenpost/hpqc/sign/schemes"
 	vServerConfig "github.com/katzenpost/katzenpost/authority/voting/server/config"
+	"github.com/katzenpost/katzenpost/client/transport"
 	"github.com/katzenpost/katzenpost/core/epochtime"
 	cpki "github.com/katzenpost/katzenpost/core/pki"
 	"github.com/katzenpost/katzenpost/core/utils"
@@ -41,6 +42,12 @@ func (c *Config) PigeonholeGeometry() *pigeonholeGeo.Geometry {
 		panic(fmt.Sprintf("config: cannot derive a Pigeonhole geometry from the SphinxGeometry: %v", err))
 	}
 	return derived
+}
+
+// ListenConfig is the daemon's listen transport; it makes *Config a
+// thin.DaemonConfig, so thin.FromConfig accepts it.
+func (c *Config) ListenConfig() *transport.ListenConfig {
+	return c.Listen
 }
 
 // FixupAndValidate applies defaults to config entries and validates the
@@ -92,7 +99,7 @@ func (c *Config) FixupAndValidate() error {
 	}
 
 	// Validate/fixup the various sections.
-	if err := c.Logging.validate(); err != nil {
+	if err := validateLogging(c.Logging); err != nil {
 		return err
 	}
 	if uCfg, err := c.UpstreamProxy.toProxyConfig(); err == nil {
