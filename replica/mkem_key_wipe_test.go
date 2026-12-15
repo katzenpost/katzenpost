@@ -102,9 +102,9 @@ func TestProxyToShardFailureWipesEphemeralKey(t *testing.T) {
 	s := &trackingNikeScheme{Scheme: replicaCommon.NikeScheme}
 	replicaEpoch, _, _ := replicaCommon.ReplicaNow()
 
-	_, key, _, err := env.inConn.proxyToShard(env.holders[0], replicaEpoch, sweepDeadlineWriteBlob(t, env), mkem.NewScheme(s), s, time.Now().Add(5*time.Second), 1)
+	_, secret, err := env.inConn.proxyToShard(env.holders[0], replicaEpoch, sweepDeadlineWriteBlob(t, env), mkem.NewScheme(s), s, time.Now().Add(5*time.Second), 1)
 	require.Error(t, err)
-	require.Nil(t, key)
+	require.Nil(t, secret)
 
 	s.requireAllWiped(t, "proxyToShard")
 }

@@ -153,11 +153,12 @@ func (c *incomingConn) handleReplicaMessage(replicaMessage *commands.ReplicaMess
 	// CourierEnvelope.Epoch validation: whatever epoch the courier
 	// decided to forward, we try the corresponding private key here.
 	// Missing keys (e.g. next-epoch key not yet generated) are skipped.
-	requestRaw, keypair, successEpoch, err := tryDecapsulateAcrossEpochWindow(c.l.server.envelopeKeys, scheme, ct, replicaEpoch)
+	requestRaw, replySecret, keypair, successEpoch, err := tryDecapsulateAcrossEpochWindow(c.l.server.envelopeKeys, scheme, ct, replicaEpoch)
 	if err != nil {
 		c.log.Errorf("handleReplicaMessage decapsulation failed across epoch window (current=%d): %s", replicaEpoch, err)
 		return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInvalidEpoch, envelopeHash, []byte{}, 0)
 	}
+	defer replySecret.Reset()
 	defer keypair.Release()
 	if successEpoch != replicaEpoch {
 		c.log.Debugf("handleReplicaMessage decapsulated with non-current epoch key: replica_epoch=%d decap_epoch=%d",
@@ -204,7 +205,7 @@ func (c *incomingConn) handleReplicaMessage(replicaMessage *commands.ReplicaMess
 			c.log.Errorf("REPLICA_HANDLER: failed to pad read reply: %s", err)
 			return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, envelopeHash, []byte{}, replicaID)
 		}
-		envelopeReply, err := scheme.EnvelopeReply(keypair.PrivateKey, senderpubkey, replyInnerMessageBlob)
+		envelopeReply, err := scheme.EnvelopeReplyWithSecret(senderpubkey, &replySecret, replyInnerMessageBlob)
 		if err != nil {
 			c.log.Errorf("REPLICA_HANDLER: failed to seal read reply: %s", err)
 			return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, envelopeHash, []byte{}, replicaID)
@@ -267,7 +268,7 @@ func (c *incomingConn) handleReplicaMessage(replicaMessage *commands.ReplicaMess
 				c.log.Errorf("REPLICA_HANDLER: failed to pad write reply: %s", err)
 				return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, envelopeHash, []byte{}, replicaID)
 			}
-			envelopeReply, err := scheme.EnvelopeReply(keypair.PrivateKey, senderpubkey, replyInnerMessageBlob)
+			envelopeReply, err := scheme.EnvelopeReplyWithSecret(senderpubkey, &replySecret, replyInnerMessageBlob)
 			if err != nil {
 				c.log.Errorf("REPLICA_HANDLER: failed to seal write reply: %s", err)
 				return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, envelopeHash, []byte{}, replicaID)
@@ -280,7 +281,7 @@ func (c *incomingConn) handleReplicaMessage(replicaMessage *commands.ReplicaMess
 		c.log.Debug("REPLICA_HANDLER: This replica is NOT a shard - proxying write to shard")
 		// Release before parking on the proxy path (it has its own pool).
 		releaseDecap()
-		return c.proxyWriteRequest(myCmd, senderpubkey, envelopeHash, keypair.PrivateKey)
+		return c.proxyWriteRequest(myCmd, senderpubkey, envelopeHash, &replySecret)
 	default:
 		c.log.Error("BUG: handleReplicaMessage failed: invalid request was decrypted")
 		return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, envelopeHash, []byte{}, 0)
@@ -534,11 +535,11 @@ func proxyShardOrder(shards []*pki.ReplicaDescriptor, first int) []*pki.ReplicaD
 
 // proxyToShard encapsulates the padded inner message for one shard
 // holder and dispatches it synchronously, returning the raw reply
-// together with the MKEM keys needed to decrypt it.
-func (c *incomingConn) proxyToShard(targetShard *pki.ReplicaDescriptor, replicaEpoch uint64, innerMessageBlob []byte, scheme *mkem.Scheme, nikeScheme nike.Scheme, deadline time.Time, candidatesLeft int) (*commands.ReplicaMessageReply, nike.PrivateKey, nike.PublicKey, error) {
+// together with the MKEM recipient secret needed to decrypt it.
+func (c *incomingConn) proxyToShard(targetShard *pki.ReplicaDescriptor, replicaEpoch uint64, innerMessageBlob []byte, scheme *mkem.Scheme, nikeScheme nike.Scheme, deadline time.Time, candidatesLeft int) (*commands.ReplicaMessageReply, *mkem.RecipientSecret, error) {
 	targetEnvelopeKeyBytes, exists := targetShard.EnvelopeKeys[replicaEpoch]
 	if !exists {
-		return nil, nil, nil, fmt.Errorf("no envelope key for %s at replica epoch %d", targetShard.Name, replicaEpoch)
+		return nil, nil, fmt.Errorf("no envelope key for %s at replica epoch %d", targetShard.Name, replicaEpoch)
 	}
 	var targetEnvelopeKey nike.PublicKey
 	var err error
@@ -548,16 +549,18 @@ func (c *incomingConn) proxyToShard(targetShard *pki.ReplicaDescriptor, replicaE
 		targetEnvelopeKey, err = nikeScheme.UnmarshalBinaryPublicKey(targetEnvelopeKeyBytes)
 	}
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("unmarshal envelope key for %s: %v", targetShard.Name, err)
+		return nil, nil, fmt.Errorf("unmarshal envelope key for %s: %v", targetShard.Name, err)
 	}
-	mkemPrivateKey, envelope, err := scheme.Encapsulate([]nike.PublicKey{targetEnvelopeKey}, innerMessageBlob)
+	mkemPrivateKey, envelope, secrets, err := scheme.EncapsulateWithSecrets([]nike.PublicKey{targetEnvelopeKey}, innerMessageBlob)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("encapsulate for %s: %v", targetShard.Name, err)
+		return nil, nil, fmt.Errorf("encapsulate for %s: %v", targetShard.Name, err)
 	}
+	mkemPrivateKey.Reset()
+	secret := secrets[0]
 	handedOff := false
 	defer func() {
 		if !handedOff {
-			mkemPrivateKey.Reset()
+			secret.Reset()
 		}
 	}()
 	replicaMessage := &commands.ReplicaMessage{
@@ -574,18 +577,18 @@ func (c *incomingConn) proxyToShard(targetShard *pki.ReplicaDescriptor, replicaE
 	// already paid, so any time left is worth spending on the wait.
 	timeout := proxyAttemptTimeout(deadline, candidatesLeft, 0)
 	if timeout <= 0 {
-		return nil, nil, nil, errProxySweepBudgetExhausted
+		return nil, nil, errProxySweepBudgetExhausted
 	}
 	idHash := hash.Sum256(targetShard.IdentityKey)
-	reply, err := c.sendProxyRequestSync(replicaMessage, &idHash, targetShard, mkemPrivateKey, targetEnvelopeKey, scheme, timeout)
+	reply, err := c.sendProxyRequestSync(replicaMessage, &idHash, targetShard, targetEnvelopeKey, scheme, timeout)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	if reply == nil {
-		return nil, nil, nil, errors.New("nil reply from target replica")
+		return nil, nil, errors.New("nil reply from target replica")
 	}
 	handedOff = true
-	return reply, mkemPrivateKey, targetEnvelopeKey, nil
+	return reply, &secret, nil
 }
 
 // proxySweepBudget is the wall-clock budget for one whole failover
@@ -690,13 +693,13 @@ func (c *incomingConn) acquireProxySlot(deadline time.Time) error {
 // is the wrong trade. Read katzenpost_replica_proxy_active_attempts
 // against katzenpost_replica_proxy_sem_waiters to see which bound is
 // biting.
-func (c *incomingConn) proxyToShardWithSlot(targetShard *pki.ReplicaDescriptor, replicaEpoch uint64, innerMessageBlob []byte, scheme *mkem.Scheme, nikeScheme nike.Scheme, deadline time.Time, candidatesLeft int) (*commands.ReplicaMessageReply, nike.PrivateKey, nike.PublicKey, error) {
+func (c *incomingConn) proxyToShardWithSlot(targetShard *pki.ReplicaDescriptor, replicaEpoch uint64, innerMessageBlob []byte, scheme *mkem.Scheme, nikeScheme nike.Scheme, deadline time.Time, candidatesLeft int) (*commands.ReplicaMessageReply, *mkem.RecipientSecret, error) {
 	floor := c.l.server.mkemOpCost
 	if proxyAttemptTimeout(deadline, candidatesLeft, floor) <= 0 {
-		return nil, nil, nil, errProxySweepBudgetExhausted
+		return nil, nil, errProxySweepBudgetExhausted
 	}
 	if err := c.acquireProxySlot(deadline); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	instrument.ProxyAttemptStart()
 	defer func() {
@@ -711,7 +714,7 @@ func (c *incomingConn) proxyToShardWithSlot(targetShard *pki.ReplicaDescriptor, 
 	// a CTIDH1024 keygen and group action that can only end in a
 	// timeout.
 	if proxyAttemptTimeout(deadline, candidatesLeft, floor) <= 0 {
-		return nil, nil, nil, errProxySweepBudgetExhausted
+		return nil, nil, errProxySweepBudgetExhausted
 	}
 	return c.proxyToShard(targetShard, replicaEpoch, innerMessageBlob, scheme, nikeScheme, deadline, candidatesLeft)
 }
@@ -740,8 +743,8 @@ type proxyReadResult struct {
 // the read reply inside it. A non-nil error means this exchange was
 // unusable (undecryptable, malformed, or carrying no read reply),
 // which says nothing about what the holder stores.
-func (c *incomingConn) decryptProxyReadReply(reply *commands.ReplicaMessageReply, mkemPrivateKey nike.PrivateKey, targetEnvelopeKey nike.PublicKey, scheme *mkem.Scheme) (*pigeonhole.ReplicaReadReply, error) {
-	decrypted, err := scheme.DecryptEnvelope(mkemPrivateKey, targetEnvelopeKey, reply.EnvelopeReply)
+func (c *incomingConn) decryptProxyReadReply(reply *commands.ReplicaMessageReply, secret *mkem.RecipientSecret, scheme *mkem.Scheme) (*pigeonhole.ReplicaReadReply, error) {
+	decrypted, err := scheme.DecryptEnvelopeWithSecret(secret, reply.EnvelopeReply)
 	if err != nil {
 		return nil, fmt.Errorf("decrypt proxy reply envelope: %v", err)
 	}
@@ -778,19 +781,19 @@ func (c *incomingConn) proxyReadSweep(shards []*pki.ReplicaDescriptor, first int
 	deadline := c.proxySweepBudget()
 	order := proxyShardOrder(shards, first)
 	for i, candidate := range order {
-		reply, mkemPrivateKey, targetEnvelopeKey, err := c.proxyToShardWithSlot(candidate, replicaEpoch, innerMessageBlob, scheme, nikeScheme, deadline, len(order)-i)
+		reply, secret, err := c.proxyToShardWithSlot(candidate, replicaEpoch, innerMessageBlob, scheme, nikeScheme, deadline, len(order)-i)
 		if err != nil {
 			c.log.Errorf("proxyReadRequest: proxy to %s failed: %v", candidate.Name, err)
 			continue
 		}
 		if len(reply.EnvelopeReply) == 0 {
-			mkemPrivateKey.Reset()
+			secret.Reset()
 			c.log.Warningf("proxyReadRequest: %s replied without an envelope, error code %d", candidate.Name, reply.ErrorCode)
 			result.bareReply = reply
 			continue
 		}
-		readReply, err := c.decryptProxyReadReply(reply, mkemPrivateKey, targetEnvelopeKey, scheme)
-		mkemPrivateKey.Reset()
+		readReply, err := c.decryptProxyReadReply(reply, secret, scheme)
+		secret.Reset()
 		if err != nil {
 			c.log.Errorf("proxyReadRequest: unusable reply from %s: %v", candidate.Name, err)
 			continue
@@ -818,7 +821,7 @@ func (c *incomingConn) proxyReadSweep(shards []*pki.ReplicaDescriptor, first int
 // and returns the reply that should be sent back to the original client.
 // This is used when an intermediate replica receives a write for a BoxID
 // that it doesn't shard - it proxies to a shard replica to get the actual result.
-func (c *incomingConn) proxyWriteRequest(replicaWrite *pigeonhole.ReplicaWrite, originalSenderPubkey nike.PublicKey, originalEnvelopeHash *[32]byte, requestReplyKey nike.PrivateKey) *commands.ReplicaMessageReply {
+func (c *incomingConn) proxyWriteRequest(replicaWrite *pigeonhole.ReplicaWrite, originalSenderPubkey nike.PublicKey, originalEnvelopeHash *[32]byte, requestReplySecret *mkem.RecipientSecret) *commands.ReplicaMessageReply {
 	// Input validation
 	if replicaWrite == nil {
 		c.log.Error("proxyWriteRequest: replicaWrite is nil")
@@ -880,15 +883,14 @@ func (c *incomingConn) proxyWriteRequest(replicaWrite *pigeonhole.ReplicaWrite, 
 	// not into a client-visible error. Each attempt takes a proxy
 	// worker slot only for its own duration; see proxyToShardWithSlot.
 	var (
-		reply             *commands.ReplicaMessageReply
-		mkemPrivateKey    nike.PrivateKey
-		targetEnvelopeKey nike.PublicKey
-		targetShard       *pki.ReplicaDescriptor
+		reply       *commands.ReplicaMessageReply
+		proxySecret *mkem.RecipientSecret
+		targetShard *pki.ReplicaDescriptor
 	)
 	deadline := c.proxySweepBudget()
 	order := proxyShardOrder(shards, idx)
 	for i, candidate := range order {
-		reply, mkemPrivateKey, targetEnvelopeKey, err = c.proxyToShardWithSlot(candidate, replicaEpoch, innerMessageBlob, scheme, nikeScheme, deadline, len(order)-i)
+		reply, proxySecret, err = c.proxyToShardWithSlot(candidate, replicaEpoch, innerMessageBlob, scheme, nikeScheme, deadline, len(order)-i)
 		if err == nil {
 			targetShard = candidate
 			break
@@ -898,13 +900,13 @@ func (c *incomingConn) proxyWriteRequest(replicaWrite *pigeonhole.ReplicaWrite, 
 	if reply == nil {
 		return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorReplicationFailed, originalEnvelopeHash, []byte{}, replicaID)
 	}
-	defer mkemPrivateKey.Reset()
+	defer proxySecret.Reset()
 
 	c.log.Debugf("proxyWriteRequest: Received proxy reply from %s with error code: %d", targetShard.Name, reply.ErrorCode)
 
 	// Decrypt the envelope reply from the target replica
 	if len(reply.EnvelopeReply) > 0 {
-		decryptedReply, err := scheme.DecryptEnvelope(mkemPrivateKey, targetEnvelopeKey, reply.EnvelopeReply)
+		decryptedReply, err := scheme.DecryptEnvelopeWithSecret(proxySecret, reply.EnvelopeReply)
 		if err != nil {
 			c.log.Errorf("proxyWriteRequest: failed to decrypt proxy reply envelope: %v", err)
 			return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, originalEnvelopeHash, []byte{}, replicaID)
@@ -938,7 +940,7 @@ func (c *incomingConn) proxyWriteRequest(replicaWrite *pigeonhole.ReplicaWrite, 
 			c.log.Errorf("proxyWriteRequest: failed to pad write reply: %s", err)
 			return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, originalEnvelopeHash, []byte{}, replicaID)
 		}
-		envelopeReply, err := scheme.EnvelopeReply(requestReplyKey, originalSenderPubkey, newReplyInnerMessageBlob)
+		envelopeReply, err := scheme.EnvelopeReplyWithSecret(originalSenderPubkey, requestReplySecret, newReplyInnerMessageBlob)
 		if err != nil {
 			c.log.Errorf("proxyWriteRequest: failed to seal write reply: %s", err)
 			return c.createReplicaMessageReply(c.l.server.cfg.ReplicaNIKEScheme, pigeonhole.ReplicaErrorInternalError, originalEnvelopeHash, []byte{}, replicaID)
@@ -953,10 +955,10 @@ func (c *incomingConn) proxyWriteRequest(replicaWrite *pigeonhole.ReplicaWrite, 
 }
 
 // sendProxyRequestSync sends a proxy request synchronously to the target replica
-func (c *incomingConn) sendProxyRequestSync(replicaMessage *commands.ReplicaMessage, idHash *[32]byte, targetShard *pki.ReplicaDescriptor, mkemPrivateKey nike.PrivateKey, targetEnvelopeKey nike.PublicKey, scheme *mkem.Scheme, timeout time.Duration) (*commands.ReplicaMessageReply, error) {
+func (c *incomingConn) sendProxyRequestSync(replicaMessage *commands.ReplicaMessage, idHash *[32]byte, targetShard *pki.ReplicaDescriptor, targetEnvelopeKey nike.PublicKey, scheme *mkem.Scheme, timeout time.Duration) (*commands.ReplicaMessageReply, error) {
 	// Register the proxy request with the proxy manager
 	envelopeHash := *replicaMessage.EnvelopeHash()
-	responseCh := c.l.server.proxyManager.RegisterProxyRequest(envelopeHash, mkemPrivateKey, targetEnvelopeKey, replicaMessage, *idHash, targetShard.Name)
+	responseCh := c.l.server.proxyManager.RegisterProxyRequest(envelopeHash, nil, targetEnvelopeKey, replicaMessage, *idHash, targetShard.Name)
 
 	// Dispatch the command to the target replica
 	start := time.Now()
