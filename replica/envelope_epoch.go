@@ -43,11 +43,12 @@ func epochWindowDeltas(window int64) []int64 {
 
 // tryDecapsulateAcrossEpochWindow attempts MKEM decapsulation using
 // each envelope keypair in the replica's epoch-tolerance window.
-// On success the caller owns the returned lease and must Release it after
-// reply sealing, including all error/refusal exits. Failed candidates release
-// their leases here. Returns plaintext plus the replica-epoch whose keypair
-// succeeded, or a non-nil error if no available key can decapsulate
-// the ciphertext.
+// On success the caller owns the returned secret and lease and must
+// Reset the secret and Release the lease after reply sealing, including
+// all error/refusal exits. Failed candidates release their leases here.
+// Returns plaintext, the per-recipient secret for EnvelopeReplyWithSecret,
+// the keypair lease, and the replica-epoch whose keypair succeeded, or a
+// non-nil error if no available key can decapsulate the ciphertext.
 //
 // Candidates are tried nearest-first, {current, current-1,
 // current+1}; see epochWindowDeltas for why the order matters.
@@ -61,7 +62,8 @@ func tryDecapsulateAcrossEpochWindow(
 	scheme *mkem.Scheme,
 	ct *mkem.Ciphertext,
 	currentEpoch uint64,
-) ([]byte, *envelopeKeyLease, uint64, error) {
+) ([]byte, mkem.RecipientSecret, *envelopeKeyLease, uint64, error) {
+	var zeroSecret mkem.RecipientSecret
 	var lastErr error
 	for _, delta := range epochWindowDeltas(int64(ValidEnvelopeEpochWindow)) {
 		if delta < 0 && uint64(-delta) > currentEpoch {
@@ -74,19 +76,20 @@ func tryDecapsulateAcrossEpochWindow(
 		if err != nil {
 			continue
 		}
-		plaintext, err := scheme.Decapsulate(keypair.PrivateKey, ct)
+		plaintext, secret, err := scheme.DecapsulateWithSecret(keypair.PrivateKey, ct)
 		if err != nil {
+			secret.Reset()
 			keypair.Release()
 			lastErr = err
 			continue
 		}
-		return plaintext, keypair, epoch, nil
+		return plaintext, secret, keypair, epoch, nil
 	}
 	if lastErr == nil {
-		return nil, nil, 0, fmt.Errorf(
+		return nil, zeroSecret, nil, 0, fmt.Errorf(
 			"no envelope keys available in tolerance window around replica epoch %d",
 			currentEpoch,
 		)
 	}
-	return nil, nil, 0, lastErr
+	return nil, zeroSecret, nil, 0, lastErr
 }

@@ -57,7 +57,7 @@ func TestProxySlotAcquireIsBoundedBySweepDeadline(t *testing.T) {
 	done := make(chan attempt, 1)
 	go func() {
 		start := time.Now()
-		_, _, _, err := env.inConn.proxyToShardWithSlot(env.holders[0], replicaEpoch,
+		_, _, err := env.inConn.proxyToShardWithSlot(env.holders[0], replicaEpoch,
 			sweepDeadlineWriteBlob(t, env), replicaCommon.MKEMNikeScheme, replicaCommon.NikeScheme,
 			deadline, 1)
 		done <- attempt{err: err, elapsed: time.Since(start)}
