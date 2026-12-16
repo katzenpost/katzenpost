@@ -38,9 +38,14 @@ Get the PR reviewed and merged.
 
 ```
 git fetch origin
-git tag -a vX.Y.Z origin/main -m vX.Y.Z
+git bolt id origin/main
+git tag -a vX.Y.Z origin/main -m vX.Y.Z -m "git-bolt: <64-hex id>"
 git push origin vX.Y.Z
 ```
+
+`git bolt id` prints the commit's [git-bolt](https://github.com/servil-software-factory/git-bolt)
+ID, a BLAKE3 commitment over its tree and history that does not depend on
+SHA-1. Put it in the tag message as shown.
 
 A tag pushed without its changelog entry stays where it is. Add the entry
 for the next version and tag that.
