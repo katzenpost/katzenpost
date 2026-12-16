@@ -42,6 +42,30 @@ mkdir -p "$XDG_RUNTIME_DIR/katzenpost"
 cmd/kpclientd/kpclientd -c docker/client-configs/namenlos.toml
 ```
 
+### Thin-client socket and sandboxing
+
+The thin-client socket is trusted local IPC. `kpclientd` treats any peer that can connect as
+the local user's own application. Sandboxing is the deployer's responsibility, not this
+project's. The thin-client transport layer is pluggable, so a deployment can add its own boundary.
+
+There are two supported choices:
+
+- A filesystem Unix socket, for example under `$XDG_RUNTIME_DIR`, protected by file permissions.
+  Put the path in `Address` and remove the abstract address from the config:
+
+  ```toml
+  [Listen]
+    [Listen.Unix]
+      Address = "$XDG_RUNTIME_DIR/katzenpost/kpclientd.sock"
+  ```
+
+- The abstract socket `@katzenpost`, for ease of setup. On Linux any process in the same network
+  namespace can reach it, unless you restrict it with seccomp/eBPF, AppArmor, containers or similar.
+  If you will not restrict it, drop it.
+
+Because the peer is trusted, `kpclientd` does not time out an idle client between requests and
+does not drop queued responses. See the [threat model](https://katzenpost.network/docs/threat_model/).
+
 ## Server-side infrastructure
 
 The `katzenpost` deb installs the servers and operator tools, with `kpserver@`, `kpauthority@`
