@@ -356,7 +356,7 @@ func (s *Sphinx) unwrapNike(privKey nike.PrivateKey, pkt []byte) ([]byte, []byte
 		return nil, nil, nil, errors.New("sphinx: degenerate shared secret")
 	}
 
-	replayTag := crypto.Hash(groupElement.Bytes())
+	replayTag := crypto.Hash(sharedSecret)
 
 	// Derive the various keys required for packet processing.
 	keys := crypto.KDF(sharedSecret, s.nike)
@@ -370,7 +370,7 @@ func (s *Sphinx) unwrapNike(privKey nike.PrivateKey, pkt []byte) ([]byte, []byte
 	mac := m.Sum(nil)
 
 	if subtle.ConstantTimeCompare(pkt[macOff:macOff+crypto.MACLength], mac) != 1 {
-		return nil, replayTag[:], nil, errors.New("sphinx: invalid packet, MAC mismatch")
+		return nil, nil, nil, errors.New("sphinx: invalid packet, MAC mismatch")
 	}
 
 	// Append padding to preserve length invariance, decrypt the (padded)
