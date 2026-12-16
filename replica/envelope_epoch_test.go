@@ -70,8 +70,9 @@ func TestTryDecapsulateAcrossEpochWindowSucceedsForCurrent(t *testing.T) {
 		Envelope:           ct.Envelope,
 	}
 
-	pt, decapKp, epoch, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
+	pt, secret, decapKp, epoch, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
 	require.NoError(t, err)
+	defer secret.Reset()
 	defer decapKp.Release()
 	require.Equal(t, payload, pt)
 	require.Equal(t, current, epoch, "should report which epoch's key succeeded")
@@ -101,8 +102,9 @@ func TestTryDecapsulateAcrossEpochWindowSucceedsForPrevious(t *testing.T) {
 		Envelope:           ct.Envelope,
 	}
 
-	pt, decapKp, epoch, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
+	pt, secret, decapKp, epoch, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
 	require.NoError(t, err)
+	defer secret.Reset()
 	defer decapKp.Release()
 	require.Equal(t, payload, pt)
 	require.Equal(t, current-1, epoch)
@@ -130,8 +132,9 @@ func TestTryDecapsulateAcrossEpochWindowSucceedsForNext(t *testing.T) {
 		Envelope:           ct.Envelope,
 	}
 
-	pt, decapKp, epoch, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
+	pt, secret, decapKp, epoch, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
 	require.NoError(t, err)
+	defer secret.Reset()
 	defer decapKp.Release()
 	require.Equal(t, payload, pt)
 	require.Equal(t, current+1, epoch)
@@ -162,7 +165,7 @@ func TestTryDecapsulateAcrossEpochWindowRejectsOutOfWindow(t *testing.T) {
 		Envelope:           ct.Envelope,
 	}
 
-	_, _, _, err = tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
+	_, _, _, _, err = tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, current)
 	require.Error(t, err, "ciphertext outside the tolerance window must not decapsulate")
 }
 
@@ -179,7 +182,7 @@ func TestTryDecapsulateAcrossEpochWindowNoKeysAvailable(t *testing.T) {
 		DEKCiphertexts:     nil,
 		Envelope:           nil,
 	}
-	_, _, _, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, 100)
+	_, _, _, _, err := tryDecapsulateAcrossEpochWindow(keys, mscheme, decapCt, 100)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "no envelope keys available")
 }
@@ -234,10 +237,60 @@ func TestTryDecapsulateSkipsAbsentNeighbours(t *testing.T) {
 	_, ct, err := scheme.Encapsulate([]nike.PublicKey{keypair.PublicKey}, payload)
 	require.NoError(t, err)
 
-	plaintext, gotKeypair, gotEpoch, err := tryDecapsulateAcrossEpochWindow(keys, scheme, ct, currentEpoch)
+	plaintext, secret, gotKeypair, gotEpoch, err := tryDecapsulateAcrossEpochWindow(keys, scheme, ct, currentEpoch)
 	require.NoError(t, err)
+	defer secret.Reset()
 	defer gotKeypair.Release()
 	require.Equal(t, payload, plaintext)
 	require.Equal(t, currentEpoch, gotEpoch)
 	require.Equal(t, keypair.PublicKey.Bytes(), gotKeypair.PublicKey.Bytes())
+}
+
+// countingNikeScheme wraps a nike.Scheme and counts DeriveSecret calls so
+// tests can prove the reply path does not repeat the DH group action.
+type countingNikeScheme struct {
+	nike.Scheme
+	deriveCalls int
+}
+
+func (c *countingNikeScheme) DeriveSecret(priv nike.PrivateKey, pub nike.PublicKey) []byte {
+	c.deriveCalls++
+	return c.Scheme.DeriveSecret(priv, pub)
+}
+
+func TestTryDecapsulateAndReplyUsesSingleDH(t *testing.T) {
+	const current uint64 = 100
+	keys, baseNike := envelopeKeysWithEpochs(t, []uint64{current})
+	kp, err := keys.GetKeypair(current)
+	require.NoError(t, err)
+
+	clientNike := &countingNikeScheme{Scheme: baseNike}
+	clientScheme := mkem.NewScheme(clientNike)
+	reqPayload := []byte("single-dh-request")
+	ephemPriv, ct, secrets, err := clientScheme.EncapsulateWithSecrets([]nike.PublicKey{kp.PublicKey}, reqPayload)
+	require.NoError(t, err)
+	ephemPriv.Reset()
+	clientSecret := secrets[0]
+	defer clientSecret.Reset()
+	require.Equal(t, 1, clientNike.deriveCalls, "EncapsulateWithSecrets should perform exactly one DH")
+
+	replicaNike := &countingNikeScheme{Scheme: baseNike}
+	replicaScheme := mkem.NewScheme(replicaNike)
+	pt, replySecret, lease, epoch, err := tryDecapsulateAcrossEpochWindow(keys, replicaScheme, ct, current)
+	require.NoError(t, err)
+	defer replySecret.Reset()
+	defer lease.Release()
+	require.Equal(t, reqPayload, pt)
+	require.Equal(t, current, epoch)
+	require.Equal(t, 1, replicaNike.deriveCalls, "DecapsulateWithSecret should perform exactly one DH")
+
+	replyPayload := []byte("single-dh-reply")
+	replyCt, err := replicaScheme.EnvelopeReplyWithSecret(ct.EphemeralPublicKey, &replySecret, replyPayload)
+	require.NoError(t, err)
+	require.Equal(t, 1, replicaNike.deriveCalls, "EnvelopeReplyWithSecret must not repeat DH")
+
+	gotReply, err := clientScheme.DecryptEnvelopeWithSecret(&clientSecret, replyCt.Envelope)
+	require.NoError(t, err)
+	require.Equal(t, replyPayload, gotReply)
+	require.Equal(t, 1, clientNike.deriveCalls, "DecryptEnvelopeWithSecret must not repeat DH")
 }
