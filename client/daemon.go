@@ -696,11 +696,6 @@ func (d *Daemon) send(request *Request) {
 	var err error
 	var now time.Time
 
-	surbKey, rtt, route, err = d.client.SendCiphertextWithRoute(request)
-	if err != nil {
-		d.log.Debugf("SendCiphertext error: %s", err.Error())
-	}
-
 	// Check if this is a request with SURB
 	var withSURB bool
 	var surbID *[sphinxConstants.SURBIDLength]byte
@@ -712,6 +707,15 @@ func (d *Daemon) send(request *Request) {
 		surbID = request.SendMessage.SURBID
 		messageID = request.SendMessage.ID
 		isLoopDecoy = (request.SendLoopDecoy != nil)
+	}
+
+	if withSURB && !isLoopDecoy {
+		surbKey, rtt, route, err = d.client.SendCiphertextWithRoute(request)
+	} else {
+		surbKey, rtt, err = d.client.SendCiphertext(request)
+	}
+	if err != nil {
+		d.log.Debugf("SendCiphertext error: %s", err.Error())
 	}
 
 	if withSURB {
