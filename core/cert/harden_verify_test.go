@@ -19,10 +19,11 @@ import (
 // exercises the guard against the real panicking dependency.
 func TestVerifyRejectsWrongSizedSignatureWithoutPanic(t *testing.T) {
 	t.Parallel()
-	scheme := schemes.ByName("Ed25519 Sphincs+")
-	if scheme == nil {
-		t.Skip("Ed25519 Sphincs+ is not built on this platform")
+	if !sphincsSigns {
+		t.Skip("Ed25519 Sphincs+ cannot generate keys on this platform")
 	}
+	scheme := schemes.ByName("Ed25519 Sphincs+")
+	require.NotNil(t, scheme)
 	pub, priv, err := scheme.GenerateKey()
 	require.NoError(t, err)
 

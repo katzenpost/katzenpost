@@ -17,10 +17,11 @@ import (
 // wrong-sized payload would panic the hybrid sign scheme's Verify.
 func TestSignedUploadVerifyRejectsMalformedSignatureWithoutPanic(t *testing.T) {
 	t.Parallel()
-	scheme := signSchemes.ByName("Ed25519 Sphincs+")
-	if scheme == nil {
-		t.Skip("Ed25519 Sphincs+ is not built on this platform")
+	if !sphincsSigns {
+		t.Skip("Ed25519 Sphincs+ cannot generate keys on this platform")
 	}
+	scheme := signSchemes.ByName("Ed25519 Sphincs+")
+	require.NotNil(t, scheme)
 	pub, _, err := scheme.GenerateKey()
 	require.NoError(t, err)
 
