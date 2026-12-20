@@ -5,3 +5,6 @@
 package pki
 
 const testSchemeName = "Ed25519 Sphincs+"
+
+// sphincsSigns reports whether SPHINCS+ can generate keys and sign here.
+const sphincsSigns = true

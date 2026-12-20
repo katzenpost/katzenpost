@@ -3,6 +3,7 @@
 package server
 
 import (
+	"strings"
 	"testing"
 
 	signSchemes "github.com/katzenpost/hpqc/sign/schemes"
@@ -25,6 +26,9 @@ func TestVoteAllSignatureSchemes(t *testing.T) {
 
 	for _, name := range signSchemes.All() {
 		scheme := name
+		if !sphincsSigns && strings.Contains(scheme.Name(), "Sphincs+") {
+			continue
+		}
 		t.Run(scheme.Name(), func(t *testing.T) {
 			testSignatureScheme = scheme
 			testVoteWithAuthorities(t, 3, 3)
