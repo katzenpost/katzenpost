@@ -8,7 +8,6 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -91,9 +90,6 @@ func TestPersistReportsFilesystemFailures(t *testing.T) {
 }
 
 func TestUnconsumableKeyFileIsReported(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("directory permissions do not block removal on windows")
-	}
 	if os.Geteuid() == 0 {
 		t.Skip("directory permissions do not block removal for root")
 	}

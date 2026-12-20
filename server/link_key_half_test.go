@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -112,9 +111,6 @@ func runLinkKeyHalfHelper(t *testing.T, c string) {
 }
 
 func TestServerLinkKeyHalf(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("DataDir's 0700 permission check cannot pass on windows")
-	}
 	for _, c := range []string{"public", "private", "both", "none"} {
 		t.Run(c, func(t *testing.T) {
 			runLinkKeyHalfHelper(t, c)

@@ -18,7 +18,6 @@ package kaetzchen
 
 import (
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -214,10 +213,6 @@ func (m *MockKaetzchen) OnRequest(id uint64, payload []byte, hasSURB bool) ([]by
 func (m *MockKaetzchen) Halt() {}
 
 func TestKaetzchenWorker(t *testing.T) {
-
-	if runtime.GOOS == "windows" {
-		return
-	}
 
 	datadir := t.TempDir()
 

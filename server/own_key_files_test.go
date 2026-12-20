@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -87,15 +86,9 @@ func runOwnKeysHelper(t *testing.T, c string) {
 }
 
 func TestServerGeneratesOwnKeysAtConfiguredPaths(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("DataDir's 0700 permission check cannot pass on windows")
-	}
 	runOwnKeysHelper(t, "generate")
 }
 
 func TestServerRefusesHalfAConfiguredIdentityKeyPair(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("DataDir's 0700 permission check cannot pass on windows")
-	}
 	runOwnKeysHelper(t, "half")
 }

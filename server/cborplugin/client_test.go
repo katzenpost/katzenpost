@@ -127,8 +127,7 @@ func newTestClient(t *testing.T) *Client {
 	if err != nil {
 		t.Fatalf("log.New: %v", err)
 	}
-	// Close before t.TempDir()'s own cleanup removes the directory: on
-	// Windows, RemoveAll fails on a file that's still open.
+	// Close the log before t.TempDir()'s own cleanup removes the directory.
 	t.Cleanup(func() { logBackend.Close() })
 	return NewClient(logBackend, "test-capability", "test-endpoint", &RequestFactory{}, 0)
 }

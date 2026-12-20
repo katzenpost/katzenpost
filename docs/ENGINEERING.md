@@ -21,8 +21,7 @@ make clean
 `make all` builds server, dirauth, genconfig, ping, motd, courier, replica, echo-plugin, fetch,
 genkeypair, geometry, http-proxy-client, http-proxy-server, kpclientd, voucher-router,
 service-directory and sphinx. Binaries get their version from `git describe --tags`. CI builds
-and tests on Linux (`linux.yml`), macOS (`darwin.yml`) and Windows with MSYS2
-(`windows-msys-64bit-gcc-ucrt-msvcrt-golang-test.yml`).
+and tests on Linux (`linux.yml`) and macOS (`darwin.yml`).
 
 The website's [Build from source](https://katzenpost.network/docs/build_from_source/) page pins
 the versions of katzenpost, hpqc, thin_client and katzenqt that work together.
@@ -94,8 +93,7 @@ Other tests:
 PRs merge through a merge queue. These workflows run on a pull request and again on
 `merge_group`:
 
-- `linux.yml`, `darwin.yml`, `windows-msys-64bit-gcc-ucrt-msvcrt-golang-test.yml` and
-  `replica-tests.yml`: unit tests;
+- `linux.yml`, `darwin.yml` and `replica-tests.yml`: unit tests;
 - `deb.yml`: the Debian packages, and `make check-version`;
 - `docker-interop-gate.yml`: the cross-version check, when the PR has the `interop` label or
   `[interop]` in its title, body or head commit message. The required check passes when every
@@ -120,8 +118,8 @@ There are two Debian packages:
 
 A release is a `vX.Y.Z` tag on `main` whose commit has `X.Y.Z` at the top of
 `debian/changelog`. Pushing the tag publishes a GitHub release with debs for Debian 13, Debian
-forky, Ubuntu 24.04 and Ubuntu 26.04, kpclientd archives for Linux (amd64, arm64), macOS (arm64)
-and Windows (amd64), and `SHA256SUMS`. [RELEASING.md](../RELEASING.md) has the steps.
+forky, Ubuntu 24.04 and Ubuntu 26.04, kpclientd archives for Linux (amd64, arm64) and macOS
+(arm64), and `SHA256SUMS`. [RELEASING.md](../RELEASING.md) has the steps.
 
 ```sh
 make deb                       # build the debs in a container

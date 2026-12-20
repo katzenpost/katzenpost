@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -21,9 +20,6 @@ import (
 )
 
 func TestNewGeneratesAndUsesItsLinkKey(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("DataDir's 0700 permission check cannot pass on windows")
-	}
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0o700))
 	logFile := filepath.Join(dir, "authority.log")

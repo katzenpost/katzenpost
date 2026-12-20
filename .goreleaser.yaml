@@ -13,7 +13,6 @@ builds:
    goos:
       - linux
       - darwin
-      - windows
    goarch:
       - amd64
       - arm64
@@ -28,7 +27,6 @@ builds:
    goos:
       - linux
       - darwin
-      - windows
    goarch:
       - amd64
       - arm64
@@ -43,7 +41,6 @@ builds:
    goos:
       - linux
       - darwin
-      - windows
    goarch:
       - amd64
       - arm64
@@ -58,7 +55,6 @@ builds:
    goos:
       - linux
       - darwin
-      - windows
    goarch:
       - amd64
       - arm64
@@ -73,7 +69,6 @@ builds:
    goos:
       - linux
       - darwin
-      - windows
    goarch:
       - amd64
       - arm64
@@ -86,9 +81,6 @@ archives:
       {{ if eq .Arch "amd64" }}x86_64
       {{ else if eq .Arch "arm64" }}arm64
       {{ if .Arm }}v{{ .Arm }}{{ end }}{{ end }}
-    format_overrides:
-      - goos: windows
-        format: zip
     files:
       - LICENSE
       - README.md
