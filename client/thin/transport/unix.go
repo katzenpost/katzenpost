@@ -22,6 +22,7 @@ func (c *UnixDialConfig) Dial() (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	utils.MustNotUseAbstractUnixSocket("Dial.Unix.Address", address)
 	return net.Dial("unix", address)
 }
 
