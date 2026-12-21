@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -120,6 +121,9 @@ func generateOnlyGateway(t *testing.T, cfg *config.Config, dir string) {
 }
 
 func runQUICKeyHelper(t *testing.T, c string, env ...string) {
+	if runtime.GOOS == "windows" {
+		t.Skip("DataDir's 0700 permission check cannot pass on windows")
+	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestServerQUICKeyHelper$", "-test.count=1")
 	cmd.Env = append(append(os.Environ(), "KP_QUIC_KEY_CASE="+c), env...)
 	out, err := cmd.CombinedOutput()

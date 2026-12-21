@@ -289,6 +289,9 @@ func TestMultiListenerTemporaryErrorRetries(t *testing.T) {
 }
 
 func TestUnixListenerRepairsStaleSocket(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stale socket repair relies on POSIX unix socket semantics")
+	}
 	tmpDir := shortSockDir(t)
 	sockPath := filepath.Join(tmpDir, "stale.sock")
 
@@ -328,6 +331,9 @@ func TestUnixListenerRepairsStaleSocket(t *testing.T) {
 }
 
 func TestUnixListenerKeepsLiveSocket(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stale socket repair relies on POSIX unix socket semantics")
+	}
 	tmpDir := shortSockDir(t)
 	sockPath := filepath.Join(tmpDir, "live.sock")
 
@@ -362,6 +368,9 @@ func TestUnixListenerKeepsLiveSocket(t *testing.T) {
 }
 
 func TestUnixListenerLeavesRegularFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stale socket repair relies on POSIX unix socket semantics")
+	}
 	tmpDir := shortSockDir(t)
 	filePath := filepath.Join(tmpDir, "regular.file")
 	require.NoError(t, os.WriteFile(filePath, []byte("not a socket"), 0600))

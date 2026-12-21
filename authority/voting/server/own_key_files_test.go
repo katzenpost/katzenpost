@@ -5,6 +5,7 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -16,6 +17,9 @@ import (
 )
 
 func ownKeyConfig(t *testing.T) (*config.Config, string) {
+	if runtime.GOOS == "windows" {
+		t.Skip("DataDir's 0700 permission check cannot pass on windows")
+	}
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0o700))
 	lkPub, lkPriv, err := kemschemes.ByName("x25519").GenerateKeyPair()
