@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -76,6 +77,9 @@ func diskLinkKeyLine(t *testing.T, dir string) string {
 }
 
 func TestServerUsesTheLinkKeyItWrites(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("DataDir's 0700 permission check cannot pass on windows")
+	}
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0o700))
 	first := runLinkKeyHelper(t, dir)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,6 +20,9 @@ import (
 )
 
 func TestStartupLogsLinkKeyHashAsPeersDo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("DataDir's 0700 permission check cannot pass on windows")
+	}
 	dir := t.TempDir()
 	require.NoError(t, os.Chmod(dir, 0o700))
 	scheme := kemschemes.ByName("x25519")

@@ -89,7 +89,7 @@ type Network struct {
 func New(t testing.TB) *Network {
 	t.Helper()
 	// Not t.TempDir: the daemon, thin clients and servers never close their
-	// log files.
+	// log files, and Windows cannot remove an open file.
 	dir, err := os.MkdirTemp("", "localnet")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })

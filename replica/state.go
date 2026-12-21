@@ -90,8 +90,8 @@ var (
 const storageCheckInterval = 30 * time.Second
 
 // availableBytesFn indirects availableBytes so tests can simulate a
-// filesystem that is full, or one whose free space cannot be probed.
-// Every free-space check in this package goes through it.
+// filesystem that is full, or one whose free space cannot be probed as
+// on Windows. Every free-space check in this package goes through it.
 var availableBytesFn = availableBytes
 
 // Pebble value lifetimes: a value returned by db.Get is valid only until

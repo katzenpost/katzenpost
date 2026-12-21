@@ -1,3 +1,5 @@
+//go:build !windows
+
 package compat
 
 import "syscall"
