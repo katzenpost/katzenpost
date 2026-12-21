@@ -5,7 +5,6 @@ package mixkey
 import (
 	"crypto/rand"
 	"os"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -34,9 +33,7 @@ func TestPersistedKeyKeepsReplayState(t *testing.T) {
 
 	st, err := os.Stat(keyPath(testEpoch, dir))
 	require.NoError(t, err)
-	if runtime.GOOS != "windows" {
-		require.Equal(t, os.FileMode(0600), st.Mode().Perm())
-	}
+	require.Equal(t, os.FileMode(0600), st.Mode().Perm())
 
 	loaded, found, err := Load(testEpoch, g, dir)
 	require.NoError(t, err)

@@ -21,7 +21,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -47,10 +46,6 @@ var testingScheme = schemes.ByName(testingSchemeName)
 var testSignatureScheme = signSchemes.ByName("Ed25519")
 
 func TestServerStartShutdown(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		return
-	}
-
 	assert := assert.New(t)
 
 	datadir, err := os.MkdirTemp("", "server_data_dir")

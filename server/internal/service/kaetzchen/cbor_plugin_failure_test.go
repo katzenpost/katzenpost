@@ -7,7 +7,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -60,9 +59,6 @@ func TestCBORPluginUndecodableReplyHelper(t *testing.T) {
 }
 
 func TestCBORPluginWorkerStopsAFailedPlugin(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("plugins talk over unix domain sockets")
-	}
 	t.Setenv("GO_WANT_CBOR_PLUGIN_HELPER", "1")
 	gate := filepath.Join(t.TempDir(), "gate")
 	t.Setenv("GO_CBOR_PLUGIN_HELPER_GATE", gate)

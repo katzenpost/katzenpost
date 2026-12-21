@@ -23,7 +23,6 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -148,9 +147,6 @@ func TestMixKeyPersistRoundtrip(t *testing.T) {
 }
 
 func TestLoadFailsWhenConsumeFails(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("posix directory permissions are not available on windows")
-	}
 	require := require.New(t)
 
 	dir := t.TempDir()

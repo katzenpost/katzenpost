@@ -26,7 +26,7 @@ Applications such as [katzenqt](https://github.com/katzenpost/katzenqt) and
 [thin_client](https://github.com/katzenpost/thin_client). The
 [latest release](https://github.com/katzenpost/katzenpost/releases/latest) has `kpclientd`
 debs for Debian 13, Debian forky and Ubuntu 24.04 and 26.04, configured for namenlos, the public
-network, and archives for Linux, macOS and Windows:
+network, and archives for Linux and macOS:
 
 ```sh
 curl -LO https://github.com/katzenpost/katzenpost/releases/latest/download/kpclientd_debian-13_amd64.deb

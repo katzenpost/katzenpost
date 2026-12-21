@@ -5,7 +5,6 @@ package server
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,9 +16,6 @@ import (
 )
 
 func TestNewLinkKeyHalf(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("DataDir's 0700 permission check cannot pass on windows")
-	}
 	scheme := kemschemes.ByName("x25519")
 	for _, c := range []string{"public", "private", "both"} {
 		t.Run(c, func(t *testing.T) {

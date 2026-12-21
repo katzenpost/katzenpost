@@ -10,8 +10,6 @@
 //   (cd client && go test -count=1 -run TestTLARepro -v .)
 //   rm client/zz_tla_repro_test.go
 
-//go:build !windows
-
 package client
 
 import (
