@@ -14,12 +14,17 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/katzenpost/katzenpost/core/utils"
 )
 
 func (c *UnixListenConfig) listen(inherited []Listener) (Listener, error) {
 	addresses, err := c.addresses()
 	if err != nil {
 		return nil, err
+	}
+	for _, address := range addresses {
+		utils.MustNotUseAbstractUnixSocket("Listen.Unix.Address", address)
 	}
 	byAddress := make(map[string]Listener, len(inherited))
 	for _, l := range inherited {
