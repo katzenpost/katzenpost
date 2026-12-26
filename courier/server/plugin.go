@@ -1484,11 +1484,13 @@ func (e *Courier) tryReadFromShardReplica(
 	mkemScheme := mkem.NewScheme(e.envelopeScheme)
 	totalStart := time.Now()
 	encapStart := totalStart
-	mkemPrivateKey, mkemCiphertext, err := mkemScheme.Encapsulate([]nike.PublicKey{shardPubKey}, paddedInnerMsg)
+	mkemPrivateKey, mkemCiphertext, secrets, err := mkemScheme.EncapsulateWithSecrets([]nike.PublicKey{shardPubKey}, paddedInnerMsg)
 	if err != nil {
 		return nil, 0, fmt.Errorf("encapsulate: %w", err)
 	}
-	defer mkemPrivateKey.Reset()
+	mkemPrivateKey.Reset()
+	secret := secrets[0]
+	defer secret.Reset()
 	computeElapsed := time.Since(encapStart)
 
 	query := &commands.ReplicaMessage{
@@ -1527,7 +1529,7 @@ func (e *Courier) tryReadFromShardReplica(
 	}
 
 	decapStart := time.Now()
-	raw, err := mkemScheme.DecryptEnvelope(mkemPrivateKey, shardPubKey, reply.EnvelopeReply)
+	raw, err := mkemScheme.DecryptEnvelopeWithSecret(&secret, reply.EnvelopeReply)
 	if err != nil {
 		return nil, 0, fmt.Errorf("shard %d: decrypt envelope: %w", shard.ReplicaID, err)
 	}

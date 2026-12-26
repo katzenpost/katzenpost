@@ -67,7 +67,7 @@ func TestTimedOutProxyAttemptReleasesItsPendingEntry(t *testing.T) {
 
 	start := time.Now()
 	reply, err := env.inConn.sendProxyRequestSync(msg, &idHash, env.holders[0],
-		nil, nil, replicaCommon.MKEMNikeScheme, pendingReleaseAttemptTimeout)
+		nil, replicaCommon.MKEMNikeScheme, pendingReleaseAttemptTimeout)
 	require.Error(t, err, "an attempt no holder answers must not report success")
 	require.Nil(t, reply)
 	require.GreaterOrEqual(t, time.Since(start), pendingReleaseAttemptTimeout-time.Millisecond,

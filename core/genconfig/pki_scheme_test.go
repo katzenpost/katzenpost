@@ -4,6 +4,7 @@ package genconfig
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -51,6 +52,9 @@ func TestCheckWritableKeyRefusesUnwritableKeys(t *testing.T) {
 
 func TestSetupGeometryAcceptsEverySchemeWithHpqcPEMText(t *testing.T) {
 	for _, scheme := range signSchemes.All() {
+		if !sphincsSigns && strings.Contains(scheme.Name(), "Sphincs+") {
+			continue
+		}
 		cfg := &Config{Nike: "x25519", NrLayers: 3, UserForwardPayloadLength: 2000, PkiSignatureScheme: scheme.Name()}
 		require.NoError(t, SetupGeometry(&Katzenpost{}, cfg), scheme.Name())
 	}
