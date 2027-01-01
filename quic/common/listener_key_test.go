@@ -23,7 +23,7 @@ func presentedSPKI(t *testing.T, identityPrivateKey sign.PrivateKey, keys *Epoch
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, err := DialURL(u, ctx, nil, nil, nil)
+	conn, err := DialURL(u, ctx, nil, currentKeyHash(t, keys), nil)
 	require.NoError(t, err)
 	defer conn.Close()
 	return conn.(*QuicConn).Conn.ConnectionState().TLS.PeerCertificates[0].RawSubjectPublicKeyInfo

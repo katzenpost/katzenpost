@@ -17,7 +17,8 @@ import (
 )
 
 func TestDialURLClosesTheConnectionWhenOpenStreamFails(t *testing.T) {
-	ql, err := quic.ListenAddr("127.0.0.1:0", GenerateTLSConfig(), &quic.Config{MaxIncomingStreams: -1})
+	tlsConf := GenerateTLSConfig()
+	ql, err := quic.ListenAddr("127.0.0.1:0", tlsConf, &quic.Config{MaxIncomingStreams: -1})
 	require.NoError(t, err)
 	defer ql.Close()
 	serverConn := make(chan *quic.Conn, 1)
@@ -31,7 +32,7 @@ func TestDialURLClosesTheConnectionWhenOpenStreamFails(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, err := DialURL(u, ctx, nil, nil, nil)
+	conn, err := DialURL(u, ctx, nil, tlsConfigPin(t, tlsConf), nil)
 	require.Error(t, err, "OpenStream should fail against a listener that allows no streams")
 	require.Nil(t, conn)
 	select {
@@ -51,7 +52,8 @@ func TestDialURLDoesNotNeedSystemRoots(t *testing.T) {
 	if os.Getenv(dialWithoutRootsChild) != "" {
 		_, err := x509.SystemCertPool()
 		require.Error(t, err, "the system roots were readable in the child")
-		ql, err := quic.ListenAddr("127.0.0.1:0", GenerateTLSConfig(), Config())
+		tlsConf := GenerateTLSConfig()
+		ql, err := quic.ListenAddr("127.0.0.1:0", tlsConf, Config())
 		require.NoError(t, err)
 		l := &QuicListener{Listener: ql}
 		defer l.Close()
@@ -59,7 +61,7 @@ func TestDialURLDoesNotNeedSystemRoots(t *testing.T) {
 		require.NoError(t, err)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		c, err := DialURL(u, ctx, nil, nil, nil)
+		c, err := DialURL(u, ctx, nil, tlsConfigPin(t, tlsConf), nil)
 		require.NoError(t, err)
 		c.Close()
 		return

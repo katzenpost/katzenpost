@@ -17,12 +17,13 @@ import (
 
 func quicPair(t *testing.T) (*QuicListener, net.Conn, net.Conn) {
 	t.Helper()
-	ql, err := quic.ListenAddr("127.0.0.1:0", GenerateTLSConfig(), Config())
+	tlsConf := GenerateTLSConfig()
+	ql, err := quic.ListenAddr("127.0.0.1:0", tlsConf, Config())
 	require.NoError(t, err)
 	l := &QuicListener{Listener: ql}
 	u, err := url.Parse("quic://" + l.Addr().String())
 	require.NoError(t, err)
-	client, err := DialURL(u, context.Background(), nil, nil, nil)
+	client, err := DialURL(u, context.Background(), nil, tlsConfigPin(t, tlsConf), nil)
 	require.NoError(t, err)
 	_, err = client.Write([]byte{0})
 	require.NoError(t, err)

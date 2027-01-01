@@ -505,6 +505,10 @@ func ConnectContext(ctx context.Context, timeout time.Duration) (context.Context
 
 var ErrQUICKeyMismatch = retry.ErrQUICKeyMismatch
 
+// ErrQUICMissingKeyHash is returned when a QUIC connection is attempted
+// without any pinned QUIC key hash to verify the peer against.
+var ErrQUICMissingKeyHash = errors.New("quic: no QUIC key hash to pin")
+
 const quicKeyHashPrefixSize = 4
 
 type quicKeyMismatchError struct {
@@ -530,7 +534,9 @@ func (e *quicKeyMismatchError) Unwrap() error {
 
 func verifyQUICKeyHash(quicKeyHashes []byte) func(tls.ConnectionState) error {
 	if len(quicKeyHashes) == 0 {
-		return nil
+		return func(tls.ConnectionState) error {
+			return ErrQUICMissingKeyHash
+		}
 	}
 	return func(cs tls.ConnectionState) error {
 		if len(cs.PeerCertificates) == 0 {
@@ -561,6 +567,9 @@ func DialURL(u *url.URL, ctx context.Context, dialFn func(ctx context.Context, n
 			return conn, nil
 		}
 	case "quic":
+		if len(quicKeyHashes) == 0 {
+			return nil, ErrQUICMissingKeyHash
+		}
 		tlsConf := &tls.Config{
 			InsecureSkipVerify: true,
 			VerifyConnection:   verifyQUICKeyHash(quicKeyHashes),

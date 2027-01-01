@@ -121,7 +121,7 @@ func publishedDescriptorLogged(t *testing.T, schemeName string, addresses []stri
 	return poster.desc, quicKeys, backend
 }
 
-func presentedSPKI(t *testing.T, identityPrivateKey sign.PrivateKey, quicKeys *common.EpochKeys) []byte {
+func presentedSPKI(t *testing.T, identityPrivateKey sign.PrivateKey, quicKeys *common.EpochKeys, pin []byte) []byte {
 	t.Helper()
 	l, err := common.ListenWithEpochKeys("127.0.0.1:0", identityPrivateKey, quicKeys, nil)
 	require.NoError(t, err)
@@ -130,7 +130,7 @@ func presentedSPKI(t *testing.T, identityPrivateKey sign.PrivateKey, quicKeys *c
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, err := common.DialURL(u, ctx, nil, nil, nil)
+	conn, err := common.DialURL(u, ctx, nil, pin, nil)
 	require.NoError(t, err)
 	defer conn.Close()
 	return conn.(*common.QuicConn).Conn.ConnectionState().TLS.PeerCertificates[0].RawSubjectPublicKeyInfo
@@ -151,7 +151,7 @@ func TestQUICNodePublishesItsKeyHash(t *testing.T) {
 	for _, scheme := range []string{"Ed25519", testSchemeName} {
 		desc, quicKeys := publishedDescriptorAndKeys(t, scheme, []string{"tcp://127.0.0.1:4242", "quic://127.0.0.1:4242"}, true)
 		_, idKey := fixedIdentityKey(t, scheme)
-		presented := sha256.Sum256(presentedSPKI(t, idKey, quicKeys))
+		presented := sha256.Sum256(presentedSPKI(t, idKey, quicKeys, desc.QUICKeyHash))
 		require.Len(t, desc.QUICKeyHash, 3*sha256.Size, scheme)
 		require.Equal(t, presented[:], desc.QUICKeyHash[:sha256.Size], "%s: the listener in epoch %d must present the first key the descriptor for %d publishes", scheme, desc.Epoch-1, desc.Epoch)
 	}
@@ -174,9 +174,9 @@ func TestQUICNodePublishesThreeEpochKeyHashes(t *testing.T) {
 func TestQUICKeysAreNeverLogged(t *testing.T) {
 	quicKeyDir := t.TempDir()
 	logFile := filepath.Join(t.TempDir(), "pki.log")
-	_, quicKeys, backend := publishedDescriptorLogged(t, testSchemeName, []string{"quic://127.0.0.1:4242"}, pinnedAuthorities(true), quicKeyDir, logFile)
+	desc, quicKeys, backend := publishedDescriptorLogged(t, testSchemeName, []string{"quic://127.0.0.1:4242"}, pinnedAuthorities(true), quicKeyDir, logFile)
 	_, idKey := fixedIdentityKey(t, testSchemeName)
-	presentedSPKI(t, idKey, quicKeys)
+	presentedSPKI(t, idKey, quicKeys, desc.QUICKeyHash)
 	backend.Close()
 	logged, err := os.ReadFile(logFile)
 	require.NoError(t, err)

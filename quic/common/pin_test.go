@@ -5,6 +5,7 @@ package common
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"net/url"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func TestDialURLPinsTheQUICKey(t *testing.T) {
 	other := currentKeyHash(t, newTestEpochKeys(t, t.TempDir(), clock))
 
 	require.NoError(t, dialPinned(t, addr, pinned), "pinned key")
-	require.NoError(t, dialPinned(t, addr, nil), "no pin")
+	require.ErrorIs(t, dialPinned(t, addr, nil), ErrQUICMissingKeyHash, "no pin")
 	require.NoError(t, dialPinned(t, addr, append(append([]byte{}, other...), pinned...)), "new key second")
 	require.NoError(t, dialPinned(t, addr, append(append([]byte{}, pinned...), other...)), "new key first")
 	require.ErrorContains(t, dialPinned(t, addr, other), "QUIC key does not match", "wrong key")
@@ -64,4 +65,9 @@ func TestPinnedDialRefusesAnUnpinnedListener(t *testing.T) {
 	require.NoError(t, err)
 	defer ql.Close()
 	require.ErrorContains(t, dialPinned(t, ql.Addr().String(), pinned), "QUIC key does not match")
+}
+
+func TestVerifyQUICKeyHashRefusesAnEmptyPinList(t *testing.T) {
+	err := verifyQUICKeyHash(nil)(tls.ConnectionState{})
+	require.ErrorIs(t, err, ErrQUICMissingKeyHash)
 }

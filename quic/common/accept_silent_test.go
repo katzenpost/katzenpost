@@ -16,10 +16,12 @@ import (
 )
 
 func TestQuicAcceptNotBlockedBySilentPeer(t *testing.T) {
-	ql, err := quic.ListenAddr("127.0.0.1:0", GenerateTLSConfig(), Config())
+	tlsConf := GenerateTLSConfig()
+	ql, err := quic.ListenAddr("127.0.0.1:0", tlsConf, Config())
 	require.NoError(t, err)
 	l := &QuicListener{Listener: ql}
 	defer l.Close()
+	pin := tlsConfigPin(t, tlsConf)
 
 	silent, err := quic.DialAddr(context.Background(), l.Addr().String(), &tls.Config{InsecureSkipVerify: true, NextProtos: []string{DefaultALPN}}, Config())
 	require.NoError(t, err)
@@ -28,7 +30,7 @@ func TestQuicAcceptNotBlockedBySilentPeer(t *testing.T) {
 
 	u, err := url.Parse("quic://" + l.Addr().String())
 	require.NoError(t, err)
-	good, err := DialURL(u, context.Background(), nil, nil, nil)
+	good, err := DialURL(u, context.Background(), nil, pin, nil)
 	require.NoError(t, err)
 	defer good.Close()
 	_, err = good.Write([]byte{1})
@@ -50,10 +52,12 @@ func TestQuicAcceptNotBlockedBySilentPeer(t *testing.T) {
 }
 
 func TestQuicSilentHandshakesDoNotLockOutPeers(t *testing.T) {
-	ql, err := quic.ListenAddr("127.0.0.1:0", GenerateTLSConfig(), Config())
+	tlsConf := GenerateTLSConfig()
+	ql, err := quic.ListenAddr("127.0.0.1:0", tlsConf, Config())
 	require.NoError(t, err)
 	l := &QuicListener{Listener: ql}
 	defer l.Close()
+	pin := tlsConfigPin(t, tlsConf)
 	accepted := make(chan net.Conn, 64)
 	go func() {
 		for {
@@ -76,7 +80,7 @@ func TestQuicSilentHandshakesDoNotLockOutPeers(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	peer, err := DialURL(u, ctx, nil, nil, nil)
+	peer, err := DialURL(u, ctx, nil, pin, nil)
 	require.NoError(t, err)
 	defer peer.Close()
 	_, err = peer.Write([]byte{1})
