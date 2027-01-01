@@ -66,6 +66,9 @@ func TestUnixListenerRoundtrip(t *testing.T) {
 }
 
 func TestUnixListenerSocketModePrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not apply POSIX permission bits to unix sockets")
+	}
 	tmpDir := shortSockDir(t)
 	sockPath := filepath.Join(tmpDir, "private.sock")
 

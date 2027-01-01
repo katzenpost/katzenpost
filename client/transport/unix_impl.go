@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -80,7 +81,9 @@ func bindUnix(addr *net.UnixAddr, address string) (Listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !strings.HasPrefix(address, "@") {
+	// Windows does not apply POSIX permission bits to filesystem sockets;
+	// there the existing platform ACLs govern access.
+	if !strings.HasPrefix(address, "@") && runtime.GOOS != "windows" {
 		if chmodErr := os.Chmod(address, 0o600); chmodErr != nil {
 			l.Close()
 			os.Remove(address)
