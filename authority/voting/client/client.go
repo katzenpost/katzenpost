@@ -1653,7 +1653,14 @@ func (c *Client) Deserialize(raw []byte) (*pki.Document, error) {
 		return nil, err
 	}
 
-	return pki.ParseDocument(raw)
+	doc, err := pki.ParseDocument(raw)
+	if err != nil {
+		return nil, err
+	}
+	if err = pki.IsDocumentWellFormed(doc, c.verifiers); err != nil {
+		return nil, err
+	}
+	return doc, nil
 }
 
 // New constructs a new pki.PostingClient instance. The voting authority
