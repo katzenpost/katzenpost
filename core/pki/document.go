@@ -222,7 +222,8 @@ func (d *Document) String() string {
 	for id, signedCommit := range d.SharedRandomCommit {
 		commit, err := cert.GetCertified(signedCommit)
 		if err != nil {
-			panic("corrupted document")
+			s += fmt.Sprintf("  SharedRandomCommit: %x, <invalid: %v>\n", id, err)
+			continue
 		}
 		src := base64.StdEncoding.EncodeToString(commit)
 		s += fmt.Sprintf("  SharedRandomCommit: %x, %s\n", id, src)
@@ -230,7 +231,8 @@ func (d *Document) String() string {
 	for id, signedReveal := range d.SharedRandomReveal {
 		reveal, err := cert.GetCertified(signedReveal)
 		if err != nil {
-			panic("corrupted document")
+			s += fmt.Sprintf("  SharedRandomReveal: %x, <invalid: %v>\n", id, err)
+			continue
 		}
 		srr := base64.StdEncoding.EncodeToString(reveal)
 		s += fmt.Sprintf("  SharedRandomReveal: %x, %s\n", id, srr)

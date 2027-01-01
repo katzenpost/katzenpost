@@ -179,3 +179,15 @@ func TestDocumentStringNilReceiver(t *testing.T) {
 	require.NotPanics(t, func() { out = d.String() })
 	require.Equal(t, "<nil>", out)
 }
+
+func TestDocumentStringMalformedSharedRandomDoesNotPanic(t *testing.T) {
+	id := [32]byte{1}
+	d := &Document{
+		SharedRandomCommit: map[[32]byte][]byte{id: []byte("not a certificate")},
+		SharedRandomReveal: map[[32]byte][]byte{id: []byte("not a certificate")},
+	}
+	var out string
+	require.NotPanics(t, func() { out = d.String() })
+	require.Contains(t, out, "SharedRandomCommit: 0100000000000000000000000000000000000000000000000000000000000000, <invalid:")
+	require.Contains(t, out, "SharedRandomReveal: 0100000000000000000000000000000000000000000000000000000000000000, <invalid:")
+}
