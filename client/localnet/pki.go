@@ -30,9 +30,9 @@ const (
 	// Sphinx geometry, as on the docker mixnet.
 	mixLayers = 3
 
-	// epochSpan is how many epochs either side of a document's own
-	// carry mix keys, so a path built near an epoch boundary still finds
-	// keys for every hop.
+	// epochSpan is how many epochs after a document's own carry mix
+	// keys, so a path built near an epoch boundary still finds keys
+	// for every hop.
 	epochSpan = 2
 )
 
@@ -93,7 +93,7 @@ func (n *node) descriptor(epoch uint64) *pki.MixDescriptor {
 	d := n.desc
 	d.Epoch = epoch
 	d.MixKeys = make(map[uint64][]byte)
-	for e := epoch - epochSpan; e <= epoch+epochSpan; e++ {
+	for e := epoch; e <= epoch+epochSpan; e++ {
 		d.MixKeys[e] = n.mixPub
 	}
 	return &d
@@ -205,6 +205,7 @@ func (a *authority) sign(epoch uint64) ([]byte, error) {
 		ConfiguredReplicaIDs:          ids,
 		ConfiguredReplicaIdentityKeys: idKeys,
 		SharedRandomValue:             make([]byte, 32),
+		WeeklySharedRandom:            [][]byte{make([]byte, 32)},
 		SphinxGeometryHash:            a.geo.Hash(),
 		PKISignatureScheme:            signSchemeName,
 	}
