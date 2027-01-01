@@ -19,6 +19,7 @@ package pki
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/binary"
 	"fmt"
 	"testing"
@@ -28,6 +29,9 @@ import (
 	"github.com/katzenpost/hpqc/kem/schemes"
 	ecdh "github.com/katzenpost/hpqc/nike/x25519"
 	signSchemes "github.com/katzenpost/hpqc/sign/schemes"
+
+	"github.com/katzenpost/katzenpost/core/cert"
+	"github.com/katzenpost/katzenpost/core/epochtime"
 )
 
 var testingSchemeName = "xwing"
@@ -181,13 +185,55 @@ func TestDocumentStringNilReceiver(t *testing.T) {
 }
 
 func TestDocumentStringMalformedSharedRandomDoesNotPanic(t *testing.T) {
-	id := [32]byte{1}
+	id := [PublicKeyHashSize]byte{1}
 	d := &Document{
-		SharedRandomCommit: map[[32]byte][]byte{id: []byte("not a certificate")},
-		SharedRandomReveal: map[[32]byte][]byte{id: []byte("not a certificate")},
+		SharedRandomCommit: map[[PublicKeyHashSize]byte][]byte{id: []byte("not a certificate")},
+		SharedRandomReveal: map[[PublicKeyHashSize]byte][]byte{id: []byte("not a certificate")},
 	}
 	var out string
 	require.NotPanics(t, func() { out = d.String() })
 	require.Contains(t, out, "SharedRandomCommit: 0100000000000000000000000000000000000000000000000000000000000000, <invalid:")
 	require.Contains(t, out, "SharedRandomReveal: 0100000000000000000000000000000000000000000000000000000000000000, <invalid:")
+}
+
+func TestDocumentStringExpiredSharedRandomDoesNotPanic(t *testing.T) {
+	current, _, _ := epochtime.Now()
+	expired, err := (&cert.Certificate{
+		Version:    cert.CertVersion,
+		Expiration: current,
+		KeyType:    "Ed25519",
+		Certified:  make([]byte, SharedRandomLength),
+	}).Marshal()
+	require.NoError(t, err)
+
+	id := [PublicKeyHashSize]byte{2}
+	d := &Document{
+		SharedRandomCommit: map[[PublicKeyHashSize]byte][]byte{id: expired},
+		SharedRandomReveal: map[[PublicKeyHashSize]byte][]byte{id: expired},
+	}
+	var out string
+	require.NotPanics(t, func() { out = d.String() })
+	require.Contains(t, out, "SharedRandomCommit: 0200000000000000000000000000000000000000000000000000000000000000, <invalid: certificate expired>")
+	require.Contains(t, out, "SharedRandomReveal: 0200000000000000000000000000000000000000000000000000000000000000, <invalid: certificate expired>")
+}
+
+func TestDocumentStringValidSharedRandomPrintsBase64(t *testing.T) {
+	current, _, _ := epochtime.Now()
+	scheme := signSchemes.ByName("Ed25519")
+	pub, priv, err := scheme.GenerateKey()
+	require.NoError(t, err)
+	certified := make([]byte, SharedRandomLength)
+	certified[0] = 0x2a
+	valid, err := cert.Sign(priv, pub, certified, current+1)
+	require.NoError(t, err)
+
+	id := [PublicKeyHashSize]byte{3}
+	d := &Document{
+		SharedRandomCommit: map[[PublicKeyHashSize]byte][]byte{id: valid},
+		SharedRandomReveal: map[[PublicKeyHashSize]byte][]byte{id: valid},
+	}
+	out := d.String()
+	encoded := base64.StdEncoding.EncodeToString(certified)
+	require.Contains(t, out, "SharedRandomCommit: 0300000000000000000000000000000000000000000000000000000000000000, "+encoded)
+	require.Contains(t, out, "SharedRandomReveal: 0300000000000000000000000000000000000000000000000000000000000000, "+encoded)
 }
