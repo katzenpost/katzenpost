@@ -65,6 +65,19 @@ func TestUnixListenerRoundtrip(t *testing.T) {
 	require.NoError(t, <-errCh)
 }
 
+func TestUnixListenerSocketModePrivate(t *testing.T) {
+	tmpDir := shortSockDir(t)
+	sockPath := filepath.Join(tmpDir, "private.sock")
+
+	l, err := (&UnixListenConfig{Address: sockPath}).Listen()
+	require.NoError(t, err)
+	defer l.Close()
+
+	fi, err := os.Stat(sockPath)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
+}
+
 func TestListenConfigListen_Unix(t *testing.T) {
 	tmpDir := shortSockDir(t)
 	sockPath := filepath.Join(tmpDir, "dispatch.sock")

@@ -55,13 +55,14 @@ func (c *UnixListenConfig) listen(inherited []Listener) (Listener, error) {
 }
 
 // listenUnix binds a single unix socket, clearing a stale socket file
-// left by a crashed daemon before giving up.
+// left by a crashed daemon before giving up. Filesystem sockets are
+// restricted to the owning user so other local users cannot connect.
 func listenUnix(address string) (Listener, error) {
 	addr, err := net.ResolveUnixAddr("unix", address)
 	if err != nil {
 		return nil, err
 	}
-	l, err := net.ListenUnix("unix", addr)
+	l, err := bindUnix(addr, address)
 	if err == nil {
 		return l, nil
 	}
@@ -71,7 +72,22 @@ func listenUnix(address string) (Listener, error) {
 	if rmErr := os.Remove(address); rmErr != nil {
 		return nil, err
 	}
-	return net.ListenUnix("unix", addr)
+	return bindUnix(addr, address)
+}
+
+func bindUnix(addr *net.UnixAddr, address string) (Listener, error) {
+	l, err := net.ListenUnix("unix", addr)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.HasPrefix(address, "@") {
+		if chmodErr := os.Chmod(address, 0o600); chmodErr != nil {
+			l.Close()
+			os.Remove(address)
+			return nil, chmodErr
+		}
+	}
+	return l, nil
 }
 
 // staleUnixSocket reports whether address is a filesystem socket that no
