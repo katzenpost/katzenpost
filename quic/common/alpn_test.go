@@ -17,14 +17,15 @@ func handshakeWith(t *testing.T, listenOpts, dialOpts *Options) (tls.ConnectionS
 	t.Helper()
 	_, identityPrivateKey, err := signschemes.ByName(testIdentityScheme).GenerateKey()
 	require.NoError(t, err)
-	l, err := ListenWithEpochKeys("127.0.0.1:0", identityPrivateKey, newTestEpochKeys(t, t.TempDir(), newEpochClock(CurrentEpoch())), listenOpts)
+	keys := newTestEpochKeys(t, t.TempDir(), newEpochClock(CurrentEpoch()))
+	l, err := ListenWithEpochKeys("127.0.0.1:0", identityPrivateKey, keys, listenOpts)
 	require.NoError(t, err)
 	defer l.Close()
 	u, err := url.Parse("quic://" + l.Addr().String())
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, err := DialURL(u, ctx, nil, nil, dialOpts)
+	conn, err := DialURL(u, ctx, nil, currentKeyHash(t, keys), dialOpts)
 	if err != nil {
 		return tls.ConnectionState{}, err
 	}

@@ -4,6 +4,7 @@ package common
 
 import (
 	"context"
+	"crypto/sha256"
 	"net"
 	"net/url"
 	"testing"
@@ -23,7 +24,7 @@ func TestDialURLQuicHandshakeWaitsForTheConnectDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
 	defer cancel()
 	start := time.Now()
-	_, err = DialURL(u, ctx, nil, nil, nil)
+	_, err = DialURL(u, ctx, nil, make([]byte, sha256.Size), nil)
 	elapsed := time.Since(start)
 	require.Error(t, err)
 	require.GreaterOrEqual(t, elapsed, connectTimeout-time.Second, "the quic handshake gave up after %v, before the %v connect deadline: %v", elapsed, connectTimeout, err)

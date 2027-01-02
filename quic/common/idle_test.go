@@ -15,14 +15,15 @@ import (
 
 func TestQuicIdleLinkSurvivesPeerIdleTimeout(t *testing.T) {
 	const peerIdle = 5 * time.Second
-	ql, err := quic.ListenAddr("127.0.0.1:0", GenerateTLSConfig(), &quic.Config{MaxIdleTimeout: peerIdle})
+	tlsConf := GenerateTLSConfig()
+	ql, err := quic.ListenAddr("127.0.0.1:0", tlsConf, &quic.Config{MaxIdleTimeout: peerIdle})
 	require.NoError(t, err)
 	l := &QuicListener{Listener: ql}
 	defer l.Close()
 
 	u, err := url.Parse("quic://" + l.Addr().String())
 	require.NoError(t, err)
-	client, err := DialURL(u, context.Background(), nil, nil, nil)
+	client, err := DialURL(u, context.Background(), nil, tlsConfigPin(t, tlsConf), nil)
 	require.NoError(t, err)
 	defer client.Close()
 	_, err = client.Write([]byte{0})

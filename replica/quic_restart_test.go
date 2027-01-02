@@ -88,12 +88,16 @@ func TestQuicListenerRestartResetsOldConnections(t *testing.T) {
 	identityPrivateKeyFile := filepath.Join(t.TempDir(), "identity.private.pem")
 	require.NoError(t, signpem.PrivateKeyToFile(identityPrivateKeyFile, identityPrivateKey))
 
+	quicKeys, err := common.NewEpochKeys(filepath.Join(filepath.Dir(identityPrivateKeyFile), "quic"), common.CurrentEpoch, nil)
+	require.NoError(t, err)
+	hashes, err := quicKeys.Hashes(common.CurrentEpoch())
+	require.NoError(t, err)
 	first := startQuicRestartChild(t, addr, identityPrivateKeyFile)
 	u, err := url.Parse("quic://" + addr)
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	conn, err := common.DialURL(u, ctx, nil, nil, nil)
+	conn, err := common.DialURL(u, ctx, nil, hashes, nil)
 	require.NoError(t, err)
 	defer conn.Close()
 
