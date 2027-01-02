@@ -39,7 +39,7 @@ import (
 // document contains fields from Document but not the encoding.BinaryMarshaler methods
 type document cpki.Document
 
-func generateDescriptor(t *testing.T, pkiScheme sign.Scheme, linkScheme kem.Scheme, sphinxNikeScheme nike.Scheme, sphinxKemScheme kem.Scheme) *cpki.MixDescriptor {
+func generateDescriptor(t *testing.T, pkiScheme sign.Scheme, linkScheme kem.Scheme, sphinxNikeScheme nike.Scheme, sphinxKemScheme kem.Scheme, epoch uint64) *cpki.MixDescriptor {
 	idkey := make([]byte, pkiScheme.PublicKeySize())
 	_, err := rand.Reader.Read(idkey)
 	require.NoError(t, err)
@@ -48,10 +48,29 @@ func generateDescriptor(t *testing.T, pkiScheme sign.Scheme, linkScheme kem.Sche
 	_, err = rand.Reader.Read(linkkey)
 	require.NoError(t, err)
 
+	var mixKeySize int
+	switch {
+	case sphinxNikeScheme != nil:
+		mixKeySize = sphinxNikeScheme.PublicKeySize()
+	case sphinxKemScheme != nil:
+		mixKeySize = sphinxKemScheme.PublicKeySize()
+	default:
+		t.Fatal("generateDescriptor: no Sphinx key scheme")
+	}
+	mixKeys := make(map[uint64][]byte, 3)
+	for e := epoch; e < epoch+3; e++ {
+		mixkey := make([]byte, mixKeySize)
+		_, err = rand.Reader.Read(mixkey)
+		require.NoError(t, err)
+		mixKeys[e] = mixkey
+	}
+
 	return &cpki.MixDescriptor{
 		Name:        "fake mix node name",
+		Epoch:       epoch,
 		IdentityKey: idkey,
 		LinkKey:     linkkey,
+		MixKeys:     mixKeys,
 		Addresses:   map[string][]string{"tcp": []string{"tcp://127.0.0.1:12345"}},
 	}
 }
@@ -59,10 +78,15 @@ func generateDescriptor(t *testing.T, pkiScheme sign.Scheme, linkScheme kem.Sche
 func generateDocument(t *testing.T, pkiScheme sign.Scheme, linkScheme kem.Scheme, replicaScheme nike.Scheme, sphinxNikeScheme nike.Scheme, sphinxKemScheme kem.Scheme, numDirAuths, numMixNodes, numStorageReplicas int, geo *geo.Geometry, epoch uint64) *cpki.Document {
 	mixNodes := make([]*cpki.MixDescriptor, numMixNodes)
 	for i := 0; i < numMixNodes; i++ {
-		mixNodes[i] = generateDescriptor(t, pkiScheme, linkScheme, sphinxNikeScheme, sphinxKemScheme)
+		mixNodes[i] = generateDescriptor(t, pkiScheme, linkScheme, sphinxNikeScheme, sphinxKemScheme, epoch)
 	}
 	topology := make([][]*cpki.MixDescriptor, 1)
 	topology[0] = mixNodes
+
+	gateway := generateDescriptor(t, pkiScheme, linkScheme, sphinxNikeScheme, sphinxKemScheme, epoch)
+	gateway.IsGatewayNode = true
+	service := generateDescriptor(t, pkiScheme, linkScheme, sphinxNikeScheme, sphinxKemScheme, epoch)
+	service.IsServiceNode = true
 
 	srv := make([]byte, 32)
 	_, err := rand.Reader.Read(srv)
@@ -80,6 +104,8 @@ func generateDocument(t *testing.T, pkiScheme sign.Scheme, linkScheme kem.Scheme
 		LambdaG: 1,
 
 		Topology:           topology,
+		GatewayNodes:       []*cpki.MixDescriptor{gateway},
+		ServiceNodes:       []*cpki.MixDescriptor{service},
 		StorageReplicas:    []*cpki.ReplicaDescriptor{},
 		SharedRandomValue:  srv,
 		WeeklySharedRandom: oldhashes,
